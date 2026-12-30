@@ -1500,6 +1500,9 @@ func taskFromPG(pt *pgdb.Task, store *pgdb.ExplorationStore, ic *intercept.Inter
 		Store: store, Guard: guard.NewWithInterceptor(ic), TargetGuard: guard.NewTargetOnly(ic), notify: make(chan struct{}, 1),
 		interceptor: ic,
 	}
+	seal := guard.SealFor(pt.TaskMode)
+	t.Guard.Seal(seal)
+	t.TargetGuard.Seal(seal)
 	t.targetGate.Store(pt.TargetGate)
 	t.turbo.Store(pt.Turbo)
 	if t.Driver == "" {

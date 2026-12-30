@@ -326,7 +326,13 @@ VALUES ($1, 'fact', $2, 0, 'origin', 'system')`, expID, string(originPayload)); 
 	if err != nil {
 		return nil, err
 	}
-	coverageEnabled := taskMode != TaskModeCTF
+	if SealedTaskMode(taskMode) {
+		if len(opts.CompanyIDs) > 0 || len(opts.InterceptRules) > 0 || len(opts.Credentials) > 0 {
+			return nil, fmt.Errorf("%w: it takes no companies, target rules or credentials", ErrTaskSealed)
+		}
+		opts.Turbo = false
+	}
+	coverageEnabled := taskMode != TaskModeCTF && !SealedTaskMode(taskMode)
 	if opts.CoverageEnabled != nil {
 		coverageEnabled = *opts.CoverageEnabled
 	}
@@ -768,12 +774,16 @@ func (d *DB) UpdateTask(id int64, patch TaskPatch) (*Task, error) {
 	// The Turbo decisions lock the same row, so a switch off that commits here is
 	// never followed by an automatic decision.
 	var before, turboBefore bool
-	err = tx.QueryRow(`SELECT target_gate, turbo FROM tasks WHERE id=$1 AND deleted_at IS NULL FOR UPDATE`, id).Scan(&before, &turboBefore)
+	var mode string
+	err = tx.QueryRow(`SELECT target_gate, turbo, COALESCE(task_mode,'goal') FROM tasks WHERE id=$1 AND deleted_at IS NULL FOR UPDATE`, id).Scan(&before, &turboBefore, &mode)
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, err
+	}
+	if patch.Turbo != nil && *patch.Turbo && SealedTaskMode(mode) {
+		return nil, ErrTaskSealed
 	}
 	if patch.Turbo != nil {
 		// A Turbo switch also orders itself after in-flight Turbo scope

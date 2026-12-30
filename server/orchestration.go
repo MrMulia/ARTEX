@@ -777,6 +777,10 @@ func (s *Server) toolSpawnTask() actool.CoreTool {
 				SeedFirstIntent      bool            `json:"seed_first_intent"`
 			}
 			_ = json.Unmarshal(in, &a)
+			// spawn_task has no mode parameter, so it always asks for a live-target task.
+			if err := db.CheckLiveTargets(""); err != nil {
+				return actool.Errorf(err.Error()), nil
+			}
 			if strings.TrimSpace(a.Description) == "" {
 				a.Description = "Unnamed task"
 			}

@@ -43,7 +43,7 @@ const (
 )
 
 var (
-	ErrTaskModeInvalid        = errors.New("invalid task_mode: must be goal, coverage or ctf")
+	ErrTaskModeInvalid        = errors.New("invalid task_mode: must be goal, coverage, ctf, mirror or defense")
 	ErrCoverageProfileInvalid = errors.New("unknown coverage_profile")
 	ErrWaiverReasonRequired   = errors.New("waiver reason is required")
 	ErrFrontierInvalidInput   = errors.New("invalid coverage frontier input")
@@ -89,7 +89,7 @@ func NormalizeTaskModeAndCoverage(mode, profile string, classes []string) (strin
 	if m == "" {
 		m = TaskModeGoal
 	}
-	if m != TaskModeGoal && m != TaskModeCoverage && m != TaskModeCTF {
+	if m != TaskModeGoal && m != TaskModeCoverage && m != TaskModeCTF && !SealedTaskMode(m) {
 		return "", "", nil, ErrTaskModeInvalid
 	}
 	p := strings.ToLower(strings.TrimSpace(profile))

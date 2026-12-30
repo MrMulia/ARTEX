@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"log"
@@ -266,6 +267,16 @@ func taskSandboxRunInfoCheckedContext(ctx context.Context, pg *db.DB, dataDir, t
 	tid, err := strconv.ParseInt(taskID, 10, 64)
 	if err != nil || tid <= 0 {
 		return info, fmt.Errorf("invalid task id %q", taskID)
+	}
+	// A sealed task has no scope, whatever rows exist: every reader of the scope
+	// (egress proxy, panel tools, browser, retests) goes through this function, so
+	// a row written by any path opens nothing. An unreadable mode grants nothing.
+	var mode string
+	if err := pg.QueryRowContext(ctx, `SELECT COALESCE(task_mode,'goal') FROM tasks WHERE id=$1`, tid).Scan(&mode); err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return info, fmt.Errorf("task_mode: %w", err)
+	}
+	if db.SealedTaskMode(mode) {
+		return info, nil
 	}
 	var errs []error
 	seenDom := map[string]bool{}

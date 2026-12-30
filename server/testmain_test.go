@@ -30,6 +30,8 @@ func TestMain(m *testing.M) {
 		log.Fatalf("test temp directory: %v", err)
 	}
 	os.Setenv("TMPDIR", tmp)
+	// The suite covers the live-target tasks; sealed_task_test.go covers the default.
+	os.Setenv(db.AllowLiveTargetsEnv, "1")
 	// run removes the temp directory on every exit path: os.Exit runs no defer.
 	run := func() int {
 		code := m.Run()

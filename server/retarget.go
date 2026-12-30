@@ -106,8 +106,11 @@ func (s *Server) RetargetTask(ctx context.Context, taskID, oldHost, newBaseURL s
 // {"old_host":"...","new_base_url":"https://..."}.
 func (s *Server) retargetTaskHandler(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	if _, ok := s.m.Task(id); !ok {
+	if t, ok := s.m.Task(id); !ok {
 		writeErr(w, 404, "task not found")
+		return
+	} else if t.sealed() {
+		writeErr(w, http.StatusConflict, db.ErrTaskSealed.Error())
 		return
 	}
 	var req struct {

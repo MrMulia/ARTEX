@@ -115,6 +115,7 @@ services:
       ARTEX_UPDATE_CHECK: ${ARTEX_UPDATE_CHECK:-}
       # Clean-room re-verification of high and critical findings: off (empty) by default.
       ARTEX_CLEAN_ROOM_RETEST: ${ARTEX_CLEAN_ROOM_RETEST:-}
+      ARTEX_ALLOW_LIVE_TARGETS: ${ARTEX_ALLOW_LIVE_TARGETS:-}
       # Optional S3 task-archive storage; empty = local. See docs/task-archive-storage.md.
       ARTEX_ARCHIVE_STORAGE: ${ARTEX_ARCHIVE_STORAGE:-}
       ARTEX_ARCHIVE_S3_ENDPOINT: ${ARTEX_ARCHIVE_S3_ENDPOINT:-}

@@ -2548,6 +2548,10 @@ func (s *Server) createTask(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, "bad json: "+err.Error())
 		return
 	}
+	if err := db.CheckLiveTargets(req.TaskMode); err != nil {
+		writeErr(w, http.StatusForbidden, err.Error())
+		return
+	}
 	if strings.TrimSpace(req.Description) == "" {
 		req.Description = "Unnamed task"
 	}
@@ -2661,7 +2665,7 @@ func (s *Server) createTask(w http.ResponseWriter, r *http.Request) {
 		Credentials:         credentials,
 		LLMRotate:           req.LLMRotate,
 		TargetGate:          req.TargetGate,
-		Turbo:               req.Turbo == nil || *req.Turbo,
+		Turbo:               !db.SealedTaskMode(req.TaskMode) && (req.Turbo == nil || *req.Turbo),
 		TurboChangedBy:      s.approver(r), TurboClientIP: clientIP(r, s.trustedProxies),
 		Driver: req.Driver,
 		Launch: db.TaskLaunchOptions{EscalationLLMProfileID: req.EscalationLLMProfileID, BootstrapGraceSeconds: req.BootstrapGraceSeconds, HypothesisBranches: req.HypothesisBranches},
@@ -2675,7 +2679,7 @@ func (s *Server) createTask(w http.ResponseWriter, r *http.Request) {
 			writeErr(w, 400, "linked company not found or invalid")
 			return
 		}
-		if errors.Is(err, db.ErrTaskCredentialInvalid) || errors.Is(err, db.ErrTaskModeInvalid) || errors.Is(err, db.ErrCoverageProfileInvalid) || errors.Is(err, db.ErrTaskDriverInvalid) {
+		if errors.Is(err, db.ErrTaskCredentialInvalid) || errors.Is(err, db.ErrTaskModeInvalid) || errors.Is(err, db.ErrCoverageProfileInvalid) || errors.Is(err, db.ErrTaskDriverInvalid) || errors.Is(err, db.ErrTaskSealed) {
 			writeErr(w, 400, err.Error())
 			return
 		}
@@ -2688,7 +2692,9 @@ func (s *Server) createTask(w http.ResponseWriter, r *http.Request) {
 	req.Description = t.Description
 	// Seed exact-host operator scope from the operator-typed Goal before launchTask
 	// starts workers, when no company or manual scope was supplied.
-	s.seedInitialOperatorScope(t, req.Goal, len(req.CompanyIDs) > 0)
+	if !t.sealed() {
+		s.seedInitialOperatorScope(t, req.Goal, len(req.CompanyIDs) > 0)
+	}
 	skipGoals := t.ctf()
 	if req.SkipGoalDecomposition != nil {
 		skipGoals = *req.SkipGoalDecomposition
@@ -3272,6 +3278,10 @@ func (s *Server) taskScopeAdd(w http.ResponseWriter, r *http.Request) {
 		}
 		explicitPort = *body.Port
 	}
+	if t.sealed() {
+		writeErr(w, http.StatusConflict, db.ErrTaskSealed.Error())
+		return
+	}
 	taskID, _ := strconv.ParseInt(t.ID, 10, 64)
 	ts, err := as.AddOperatorScopeWithPort(taskID, body.Kind, body.Value, explicitPort, body.Reason)
 	if err != nil {
@@ -3363,6 +3373,10 @@ func (s *Server) taskPathScopeAdd(w http.ResponseWriter, r *http.Request) {
 	dec := json.NewDecoder(r.Body)
 	if dec.Decode(&body) != nil || dec.Decode(new(any)) != io.EOF {
 		writeErr(w, 400, "invalid JSON")
+		return
+	}
+	if t.sealed() {
+		writeErr(w, http.StatusConflict, db.ErrTaskSealed.Error())
 		return
 	}
 	taskID, _ := strconv.ParseInt(t.ID, 10, 64)

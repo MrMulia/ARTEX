@@ -33,8 +33,12 @@ func (s *Server) launchTask(t *Task, seedText string, seedFirstIntent, skipGoals
 	if !s.engine.beginTaskOperation(t.ID) {
 		return
 	}
-	s.seed(t, seedText)
-	s.fingerprintTaskAsync(t, seedText)
+	// Both read a target out of the text and the second one connects to it, from
+	// the panel and before any tool call: a sealed task has no target.
+	if !t.sealed() {
+		s.seed(t, seedText)
+		s.fingerprintTaskAsync(t, seedText)
+	}
 	if seedFirstIntent || t.ExternalWorkers() {
 		s.seedFirstIntent(t)
 	}

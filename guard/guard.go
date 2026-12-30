@@ -43,6 +43,7 @@ type Guard struct {
 	interceptor *intercept.Interceptor // optional; nil disables user-configured rules
 	targetOnly  bool                   // planner / main agent: built-in deny rules and target gate only, no user rules, no judge, no audit ring
 	gate        targetGate             // the target gate; nil without an interceptor
+	seal        *Seal                  // default-deny allowlist of a sealed task; nil = not sealed
 }
 
 // New creates a Guard without user-configured intercept rules (used for pentest
@@ -107,6 +108,10 @@ func (g *Guard) preToolUse(ctx context.Context, ev hook.Event) hook.Result {
 	cmd := toolAuditCommand(ev)
 	if hasAmbiguousToolInput(ev.ToolName, ev.Input) {
 		return g.block(ev.ToolName, systemBlockMessage("tool input contains duplicate or case-colliding JSON keys"), cmd)
+	}
+	// Before every rule: no rule, judge or approval can open a sealed task.
+	if !g.seal.Allows(ev.ToolName, ev.Input) {
+		return g.block(ev.ToolName, g.seal.refusal(ev.ToolName), cmd)
 	}
 	var decided bool
 	res := g.applyIntercept(ctx, ev, cmd, &decided)

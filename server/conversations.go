@@ -104,6 +104,11 @@ func (s *Server) pgCreateConversation(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 404, "agent not found")
 		return
 	}
+	// The solo pentest agent attacks from a chat, without a task.
+	if a.Key == "pentest" && !db.LiveTargetsAllowed() {
+		writeErr(w, http.StatusForbidden, db.ErrLiveTargetsDisabled.Error())
+		return
+	}
 	if req.LLMProfileID != nil {
 		if _, ok := s.loadProfileConfig(*req.LLMProfileID); !ok {
 			writeErr(w, 400, "The specified LLM profile does not exist or is not usable (no API key for the key-requiring formats)")
@@ -118,7 +123,11 @@ func (s *Server) pgCreateConversation(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, fmt.Sprintf("Title must be at most %d characters", maxConversationTitleRunes))
 		return
 	}
-	turbo := req.Turbo == nil || *req.Turbo
+	// Without live targets, approvals wait for a person unless Turbo was asked for.
+	turbo := db.LiveTargetsAllowed()
+	if req.Turbo != nil {
+		turbo = *req.Turbo
+	}
 	c, err := pg.CreateConversationWithOptions(req.AgentKey, title, req.LLMProfileID, req.TargetGate, turbo)
 	if err != nil {
 		writeErr(w, 500, err.Error())
