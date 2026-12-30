@@ -19,7 +19,9 @@ import {
 } from "@/components/ui/command";
 import { t } from "@/i18n";
 import type { NavMainItem } from "@/navigation/sidebar/sidebar-items";
-import { sidebarItems } from "@/navigation/sidebar/sidebar-items";
+import { settingsGroups, sidebarItems } from "@/navigation/sidebar/sidebar-items";
+
+const allGroups = [...sidebarItems, ...settingsGroups];
 
 type SearchItem = {
   id: string;
@@ -31,13 +33,13 @@ type SearchItem = {
   newTab?: boolean;
 };
 
-const sidebarGroupLabels = new Set(sidebarItems.flatMap((group) => (group.label ? [group.label] : [])));
+const sidebarGroupLabels = new Set(allGroups.flatMap((group) => (group.label ? [group.label] : [])));
 
 function getSubItemGroup(groupLabel: string | undefined, itemTitle: string) {
   return sidebarGroupLabels.has(itemTitle) ? (groupLabel ?? t("Other")) : itemTitle;
 }
 
-const searchItems: SearchItem[] = sidebarItems.flatMap((group) =>
+const searchItems: SearchItem[] = allGroups.flatMap((group) =>
   group.items.flatMap((item) => {
     if (item.subItems) {
       return item.subItems.map((sub) => ({

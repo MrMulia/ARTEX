@@ -3,6 +3,6 @@ import { redirect } from "next/navigation";
 import { t } from "@/i18n";
 
 export default function Home() {
-  redirect("/function/tasks");
+  redirect("/home");
   return <>{t("Coming Soon")}</>;
 }

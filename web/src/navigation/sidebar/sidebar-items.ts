@@ -6,17 +6,22 @@ import {
   Brain,
   Bug,
   ClipboardList,
+  Fish,
   FolderOpen,
   FolderSync,
+  Gem,
   Globe,
+  House,
   LayoutDashboard,
   type LucideIcon,
   MessageSquare,
   Network,
   Plug,
   Radio,
+  Route,
   ScrollText,
   Send,
+  Settings,
   Settings2,
   ShieldAlert,
   Sparkles,
@@ -65,7 +70,23 @@ export interface NavGroup {
   items: NavMainItem[];
 }
 
+// The sidebar holds what a defender opens every day, and nothing nested.
 export const sidebarItems: NavGroup[] = [
+  {
+    id: 0,
+    items: [
+      { id: "home", title: t("Home"), url: "/home", icon: House },
+      { id: "critical", title: t("Critical assets"), url: "/critical", icon: Gem },
+      { id: "mirror", title: t("Mirror"), url: "/mirror", icon: Route },
+      { id: "tank", title: t("Fish tank"), url: "/tank", icon: Fish },
+      { id: "approvals", title: t("Approvals"), url: "/system/intercept/approvals", icon: ClipboardList },
+      { id: "more", title: t("Settings"), url: "/settings", icon: Settings },
+    ],
+  },
+];
+
+// Everything else lives on the Settings page and in the search.
+export const settingsGroups: NavGroup[] = [
   {
     id: 1,
     label: t("Overview"),
@@ -112,7 +133,6 @@ export const sidebarItems: NavGroup[] = [
     items: [
       { id: "intercept", title: t("Interception Rules"), url: "/system/intercept", icon: ShieldAlert },
       { id: "asset-intercept", title: t("Asset Interception"), url: "/system/intercept/assets", icon: Ban },
-      { id: "approvals", title: t("Approval Records"), url: "/system/intercept/approvals", icon: ClipboardList },
     ],
   },
   {
