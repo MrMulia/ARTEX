@@ -358,10 +358,10 @@ func TestTaskProxyScanBounded(t *testing.T) {
 	tp := newTaskProxy(t, []string{"203.0.113.10/32", "203.0.113.11/32"}, nil, nil)
 	for _, args := range [][]string{
 		{"-sT", "-Pn", "-p-", "203.0.113.10"},
-		{"-sT", "-Pn", "-p", "1-600", "203.0.113.10", "203.0.113.11"},
+		{"-sT", "-Pn", "-p", "1-1100", "203.0.113.10", "203.0.113.11"},
 	} {
 		code, out, errOut := scanWith(tp.env, args...)
-		if code != 1 || out != "" || !strings.Contains(errOut, "1024") {
+		if code != 1 || out != "" || !strings.Contains(errOut, "2048") {
 			t.Fatalf("%v not refused for its size: exit %d\n%s\n%s", args, code, out, errOut)
 		}
 	}
@@ -446,7 +446,7 @@ func TestProbeReplyCodes(t *testing.T) {
 			}
 			_, _ = c.Write([]byte{0x05, tc.code, 0x00, 0x01, 0, 0, 0, 0, 0, 0})
 		}()
-		state, reason, reached := probe(context.Background(), ln.Addr().String(), "203.0.113.10", 80)
+		state, reason, _, reached := probe(context.Background(), ln.Addr().String(), "203.0.113.10", 80, false)
 		_ = ln.Close()
 		if state != tc.state || reason != tc.reason || !reached {
 			t.Errorf("reply 0x%02x: probe = %s %s reached=%v, want %s %s reached=true",

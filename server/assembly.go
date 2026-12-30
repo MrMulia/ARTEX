@@ -54,7 +54,7 @@ func wireAgentAugment(pg *db.DB, skillDir string, hostTools func(context.Context
 		browserHolder, browserLabel := browserRunHolder(browserRunInfo, agentKey)
 		usedSharedBrowser := false
 		var browserRevokes []func()
-		a, err := pg.GetAgentByKey(agentKey)
+		a, err := pg.GetAgentByKey(resolveAgentLookupKey(agentKey))
 		if err != nil || a == nil {
 			return nil, agent.DeferredInfo{SSRFVerificationGuidance: ssrfGuidance}, nil
 		}
@@ -432,7 +432,7 @@ func wireTools(pg *db.DB, domainReg map[string]actool.CoreTool, trafficEnabled .
 				out = append(out, t)
 				continue
 			}
-			if !row.Enabled || !contains(row.Agents, agentKey) {
+			if !row.Enabled || !agentToolBound(row.Agents, agentKey) {
 				continue // disabled globally or not bound to this agent → drop
 			}
 			if noSandbox && (row.Kind == "command" || row.Kind == "script" || row.Kind == "http") {
@@ -451,7 +451,7 @@ func wireTools(pg *db.DB, domainReg map[string]actool.CoreTool, trafficEnabled .
 				inList[t.Name()] = true
 			}
 			for _, row := range rows {
-				if row.Kind == "shell" || !row.Enabled || !contains(row.Agents, agentKey) || inList[row.Key] {
+				if row.Kind == "shell" || !row.Enabled || !agentToolBound(row.Agents, agentKey) || inList[row.Key] {
 					continue
 				}
 				inst, ok := domainReg[row.Key]
@@ -466,7 +466,7 @@ func wireTools(pg *db.DB, domainReg map[string]actool.CoreTool, trafficEnabled .
 		// installed. Collect the ones bound to this agent and append to Bash's description.
 		var shellHints []string
 		for _, row := range rows {
-			if row.Kind == "shell" && row.Enabled && contains(row.Agents, agentKey) {
+			if row.Kind == "shell" && row.Enabled && agentToolBound(row.Agents, agentKey) {
 				shellHints = append(shellHints, "- "+row.Key+": "+row.Description)
 			}
 		}
@@ -487,7 +487,7 @@ func wireTools(pg *db.DB, domainReg map[string]actool.CoreTool, trafficEnabled .
 		// ARTEX_SANDBOX_INTERACTIVE_SHELL=1 (and excludes planner) so default
 		// sandbox deployments keep the Bash-only interception surface unchanged.
 		if agentKey != "auto" && agentKey != "mainagent" && agentKey != "reporter" && !actool.InteractiveShellDisabled() {
-			if a, err := pg.GetAgentByKey(agentKey); err == nil && a != nil && a.InteractiveShell {
+			if a, err := pg.GetAgentByKey(resolveAgentLookupKey(agentKey)); err == nil && a != nil && a.InteractiveShell {
 				attached := false
 				if agent.SandboxRequired() {
 					if agentKey != "planner" && agent.SandboxInteractiveShellEnabled() && !noSandbox {
@@ -514,6 +514,32 @@ func wireTools(pg *db.DB, domainReg map[string]actool.CoreTool, trafficEnabled .
 
 func contains(ss []string, v string) bool {
 	return slices.Contains(ss, v)
+}
+
+// resolveAgentLookupKey maps the external driver's ToolResolve key to the DB
+// agent row used for skills, MCP visibility, and interactive shell.
+func resolveAgentLookupKey(agentKey string) string {
+	if agentKey == agent.ExternalDriverAgentKey {
+		return "worker"
+	}
+	return agentKey
+}
+
+// agentToolBound is true when a tools-table row is enabled for agentKey. The
+// external driver accepts any binding held by planner, worker, or mainagent.
+func agentToolBound(agents []string, agentKey string) bool {
+	if contains(agents, agentKey) {
+		return true
+	}
+	if agentKey != agent.ExternalDriverAgentKey {
+		return false
+	}
+	for _, k := range []string{"planner", "worker", "mainagent"} {
+		if contains(agents, k) {
+			return true
+		}
+	}
+	return false
 }
 
 // withoutCatalogControlledExternalTools fails closed for built-ins that cause

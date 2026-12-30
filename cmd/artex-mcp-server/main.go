@@ -19,6 +19,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Autumn-27/artex/agent"
 	"github.com/Autumn-27/artex/config"
 )
 
@@ -29,6 +30,7 @@ const (
 	maxRPCRequest    = 1 << 20 // 1 MiB
 	maxHTTPBodyBytes = 512 << 10
 	defaultTimeout   = 30 * time.Second
+	driverTimeout    = 10 * time.Minute
 )
 
 type apiClient struct {
@@ -57,7 +59,9 @@ func newAPIClient(rawURL, token string) (*apiClient, error) {
 		baseURL: base,
 		token:   strings.TrimSpace(token),
 		http: &http.Client{
-			Timeout: defaultTimeout,
+			// Per-request context owns the deadline so driver tool calls can
+			// wait longer than ordinary operator reads.
+			Timeout: 0,
 			// Never follow redirects so the Bearer token cannot leak to another origin.
 			CheckRedirect: func(*http.Request, []*http.Request) error {
 				return http.ErrUseLastResponse
@@ -67,6 +71,18 @@ func newAPIClient(rawURL, token string) (*apiClient, error) {
 }
 
 func (c *apiClient) do(ctx context.Context, method, path string, body any) (string, error) {
+	return c.doTimeout(ctx, method, path, body, defaultTimeout)
+}
+
+func (c *apiClient) doTimeout(ctx context.Context, method, path string, body any, timeout time.Duration) (string, error) {
+	if timeout <= 0 {
+		timeout = defaultTimeout
+	}
+	if _, ok := ctx.Deadline(); !ok {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, timeout)
+		defer cancel()
+	}
 	var r io.Reader
 	if body != nil {
 		b, err := json.Marshal(body)
@@ -159,6 +175,7 @@ type mcpTool struct {
 type mcpServer struct {
 	client *apiClient
 	tools  []mcpTool
+	inner  map[string]bool
 }
 
 func newMCPServer(client *apiClient) *mcpServer {
@@ -173,7 +190,7 @@ func newMCPServer(client *apiClient) *mcpServer {
 	ro := toolAnnotations{ReadOnlyHint: true, DestructiveHint: false}
 	wr := toolAnnotations{ReadOnlyHint: false, DestructiveHint: false}
 
-	return &mcpServer{
+	srv := &mcpServer{
 		client: client,
 		tools: []mcpTool{
 			{
@@ -203,6 +220,7 @@ func newMCPServer(client *apiClient) *mcpServer {
 					"goal":             str("primary security testing objective"),
 					"task_mode":        map[string]any{"type": "string", "enum": []string{"goal", "coverage"}, "description": "optional execution mode (default goal)"},
 					"coverage_profile": map[string]any{"type": "string", "enum": []string{"web_api", "auth_access", "recon_surface"}, "description": "optional coverage profile when task_mode is coverage"},
+					"driver":           map[string]any{"type": "string", "enum": []string{"llm", "external"}, "description": "llm (default) or external; external uses the outside agent as planner and worker through MCP"},
 				}, "description", "goal"),
 				Annotations: wr,
 			},
@@ -248,8 +266,135 @@ func newMCPServer(client *apiClient) *mcpServer {
 				}, "finding_id"),
 				Annotations: wr,
 			},
+			{
+				Name:        "artex_driver_status",
+				Description: "Get an external-driver task's status, open intent frontier, claimed worker lanes, and pending driver events.",
+				InputSchema: obj(map[string]any{"task_id": str("numeric task ID")}, "task_id"),
+				Annotations: ro,
+			},
+			{
+				Name:        "artex_driver_tools",
+				Description: "List the guarded tools an external driver may call on a task.",
+				InputSchema: obj(map[string]any{"task_id": str("numeric task ID")}, "task_id"),
+				Annotations: ro,
+			},
+			{
+				Name:        "artex_driver_claim",
+				Description: "Claim one open intent on a free worker lane of an external-driver task. Omit intent_id to take the next ready intent. Omit worker to use the first free lane (work#1, work#2, …).",
+				InputSchema: obj(map[string]any{
+					"task_id":   str("numeric task ID"),
+					"intent_id": str("optional numeric intent ID"),
+					"worker":    str("optional worker lane, for example work#1"),
+				}, "task_id"),
+				Annotations: wr,
+			},
+			{
+				Name:        "artex_driver_call",
+				Description: "Call one guarded ARTEX tool on an external-driver task. Execution tools require a claimed intent. Pass worker when more than one lane is claimed. After Bash/WebFetch the response may set writeback_required until record_fact or report_finding. Approvals stay in the ARTEX UI.",
+				InputSchema: obj(map[string]any{
+					"task_id":   str("numeric task ID"),
+					"tool":      str("tool name, for example Bash, WebFetch, record_fact, report_finding, add_intent, prove_goal"),
+					"input":     map[string]any{"type": "object", "description": "tool arguments object"},
+					"worker":    str("optional worker lane when several intents are claimed"),
+					"intent_id": str("optional claimed intent ID"),
+				}, "task_id", "tool"),
+				Annotations: wr,
+			},
+			{
+				Name:        "artex_driver_finish",
+				Description: "Settle a claimed intent as done, blocked, exhausted, stopped, or open. If the intent has no fact or finding, ARTEX writes an automatic checkpoint fact. Pass worker when more than one lane is claimed.",
+				InputSchema: obj(map[string]any{
+					"task_id":   str("numeric task ID"),
+					"state":     map[string]any{"type": "string", "enum": []string{"done", "blocked", "exhausted", "stopped", "open"}, "description": "intent settlement state (default done)"},
+					"reason":    str("optional blocked reason"),
+					"worker":    str("optional worker lane when several intents are claimed"),
+					"intent_id": str("optional claimed intent ID"),
+				}, "task_id"),
+				Annotations: wr,
+			},
+			{
+				Name:        "artex_driver_chat_poll",
+				Description: "Poll Sessions chat and driver work events for an external-driver task. pending means a Main agent message needs a reply. planner_pending means a planning round is waiting: read planner_message, use planner tools, then artex_driver_planner_done. work_pending, writeback_required, frontier_ready, claimed_lanes and events tell the driver to continue without waiting for the operator.",
+				InputSchema: obj(map[string]any{"task_id": str("numeric task ID")}, "task_id"),
+				Annotations: ro,
+			},
+			{
+				Name:        "artex_driver_chat_reply",
+				Description: "Post the main-agent reply for a Sessions chat turn on an external-driver task. The text appears in the Main Agent session transcript.",
+				InputSchema: obj(map[string]any{
+					"task_id": str("numeric task ID"),
+					"message": str("assistant reply shown in Sessions"),
+					"kind":    str("optional activity kind (default text)"),
+				}, "task_id", "message"),
+				Annotations: wr,
+			},
+			{
+				Name:        "artex_driver_planner_done",
+				Description: "Finish the planning round that is waiting for the outside driver. Call this after reading the graph and dispatching or proving work.",
+				InputSchema: obj(map[string]any{
+					"task_id":   str("numeric task ID"),
+					"reason":    str("optional short summary of the planning decision"),
+					"goals_met": map[string]any{"type": "boolean", "description": "true only when every open goal is proven"},
+				}, "task_id"),
+				Annotations: wr,
+			},
 		},
 	}
+	srv.inner = map[string]bool{}
+	for _, tool := range agent.ExternalDriverCatalog() {
+		mcpName := "artex_" + tool.Name
+		srv.inner[mcpName] = true
+		schema := cloneSchema(tool.InputSchema)
+		props, _ := schema["properties"].(map[string]any)
+		if props == nil {
+			props = map[string]any{}
+			schema["properties"] = props
+		}
+		props["task_id"] = str("numeric external-driver task ID")
+		props["worker"] = str("optional worker lane when several intents are claimed")
+		required := []string{"task_id"}
+		if raw, ok := schema["required"].([]any); ok {
+			for _, item := range raw {
+				if s, ok := item.(string); ok && s != "task_id" {
+					required = append(required, s)
+				}
+			}
+		} else if raw, ok := schema["required"].([]string); ok {
+			for _, s := range raw {
+				if s != "task_id" {
+					required = append(required, s)
+				}
+			}
+		}
+		schema["required"] = required
+		schema["type"] = "object"
+		ann := wr
+		if tool.ReadOnly {
+			ann = ro
+		}
+		srv.tools = append(srv.tools, mcpTool{
+			Name:        mcpName,
+			Description: "External-driver capability " + tool.Name + ". " + tool.Description + " Execution tools require a claimed intent.",
+			InputSchema: schema,
+			Annotations: ann,
+		})
+	}
+	return srv
+}
+
+func cloneSchema(in map[string]any) map[string]any {
+	if in == nil {
+		return map[string]any{"type": "object", "properties": map[string]any{}}
+	}
+	raw, err := json.Marshal(in)
+	if err != nil {
+		return map[string]any{"type": "object", "properties": map[string]any{}}
+	}
+	var out map[string]any
+	if err := json.Unmarshal(raw, &out); err != nil || out == nil {
+		return map[string]any{"type": "object", "properties": map[string]any{}}
+	}
+	return out
 }
 
 func validateNumericID(raw, label string) (string, error) {
@@ -289,6 +434,7 @@ func (s *mcpServer) callTool(ctx context.Context, name string, rawArgs json.RawM
 			Goal            string `json:"goal"`
 			TaskMode        string `json:"task_mode"`
 			CoverageProfile string `json:"coverage_profile"`
+			Driver          string `json:"driver"`
 		}
 		if err := json.Unmarshal(rawArgs, &a); err != nil {
 			return "", fmt.Errorf("invalid arguments: %w", err)
@@ -306,6 +452,9 @@ func (s *mcpServer) callTool(ctx context.Context, name string, rawArgs json.RawM
 		}
 		if p := strings.TrimSpace(a.CoverageProfile); p != "" {
 			payload["coverage_profile"] = p
+		}
+		if d := strings.TrimSpace(a.Driver); d != "" {
+			payload["driver"] = d
 		}
 		return s.client.do(ctx, http.MethodPost, "/api/tasks", payload)
 	case "artex_list_findings":
@@ -397,9 +546,198 @@ func (s *mcpServer) callTool(ctx context.Context, name string, rawArgs json.RawM
 			body["notes"] = notes
 		}
 		return s.client.do(ctx, http.MethodPost, "/api/exploration/findings/"+id+"/retests", body)
+	case "artex_driver_status":
+		id, err := driverTaskID(rawArgs)
+		if err != nil {
+			return "", err
+		}
+		return s.client.do(ctx, http.MethodGet, "/api/tasks/"+id+"/driver", nil)
+	case "artex_driver_tools":
+		id, err := driverTaskID(rawArgs)
+		if err != nil {
+			return "", err
+		}
+		return s.client.do(ctx, http.MethodGet, "/api/tasks/"+id+"/driver/tools", nil)
+	case "artex_driver_claim":
+		var a struct {
+			TaskID   string `json:"task_id"`
+			IntentID string `json:"intent_id"`
+			Worker   string `json:"worker"`
+		}
+		if err := json.Unmarshal(rawArgs, &a); err != nil {
+			return "", fmt.Errorf("invalid arguments: %w", err)
+		}
+		id, err := validateNumericID(a.TaskID, "task_id")
+		if err != nil {
+			return "", err
+		}
+		payload := map[string]any{}
+		if strings.TrimSpace(a.IntentID) != "" {
+			intentID, err := validateNumericID(a.IntentID, "intent_id")
+			if err != nil {
+				return "", err
+			}
+			n, _ := strconv.ParseInt(intentID, 10, 64)
+			payload["intent_id"] = n
+		}
+		if w := strings.TrimSpace(a.Worker); w != "" {
+			payload["worker"] = w
+		}
+		return s.client.do(ctx, http.MethodPost, "/api/tasks/"+id+"/driver/claim", payload)
+	case "artex_driver_call":
+		var a struct {
+			TaskID   string         `json:"task_id"`
+			Tool     string         `json:"tool"`
+			Input    map[string]any `json:"input"`
+			Worker   string         `json:"worker"`
+			IntentID string         `json:"intent_id"`
+		}
+		if err := json.Unmarshal(rawArgs, &a); err != nil {
+			return "", fmt.Errorf("invalid arguments: %w", err)
+		}
+		id, err := validateNumericID(a.TaskID, "task_id")
+		if err != nil {
+			return "", err
+		}
+		if strings.TrimSpace(a.Tool) == "" {
+			return "", errors.New("tool is required")
+		}
+		if a.Input == nil {
+			a.Input = map[string]any{}
+		}
+		payload := map[string]any{
+			"tool":  strings.TrimSpace(a.Tool),
+			"input": a.Input,
+		}
+		if w := strings.TrimSpace(a.Worker); w != "" {
+			payload["worker"] = w
+		}
+		if strings.TrimSpace(a.IntentID) != "" {
+			intentID, err := validateNumericID(a.IntentID, "intent_id")
+			if err != nil {
+				return "", err
+			}
+			n, _ := strconv.ParseInt(intentID, 10, 64)
+			payload["intent_id"] = n
+		}
+		return s.client.doTimeout(ctx, http.MethodPost, "/api/tasks/"+id+"/driver/call", payload, driverTimeout)
+	case "artex_driver_finish":
+		var a struct {
+			TaskID   string `json:"task_id"`
+			State    string `json:"state"`
+			Reason   string `json:"reason"`
+			Worker   string `json:"worker"`
+			IntentID string `json:"intent_id"`
+		}
+		if err := json.Unmarshal(rawArgs, &a); err != nil {
+			return "", fmt.Errorf("invalid arguments: %w", err)
+		}
+		id, err := validateNumericID(a.TaskID, "task_id")
+		if err != nil {
+			return "", err
+		}
+		payload := map[string]any{}
+		if state := strings.TrimSpace(a.State); state != "" {
+			payload["state"] = state
+		}
+		if reason := strings.TrimSpace(a.Reason); reason != "" {
+			payload["reason"] = reason
+		}
+		if w := strings.TrimSpace(a.Worker); w != "" {
+			payload["worker"] = w
+		}
+		if strings.TrimSpace(a.IntentID) != "" {
+			intentID, err := validateNumericID(a.IntentID, "intent_id")
+			if err != nil {
+				return "", err
+			}
+			n, _ := strconv.ParseInt(intentID, 10, 64)
+			payload["intent_id"] = n
+		}
+		return s.client.do(ctx, http.MethodPost, "/api/tasks/"+id+"/driver/finish", payload)
+	case "artex_driver_chat_poll":
+		id, err := driverTaskID(rawArgs)
+		if err != nil {
+			return "", err
+		}
+		return s.client.do(ctx, http.MethodGet, "/api/tasks/"+id+"/driver/chat", nil)
+	case "artex_driver_chat_reply":
+		var a struct {
+			TaskID  string `json:"task_id"`
+			Message string `json:"message"`
+			Kind    string `json:"kind"`
+		}
+		if err := json.Unmarshal(rawArgs, &a); err != nil {
+			return "", fmt.Errorf("invalid arguments: %w", err)
+		}
+		id, err := validateNumericID(a.TaskID, "task_id")
+		if err != nil {
+			return "", err
+		}
+		if strings.TrimSpace(a.Message) == "" {
+			return "", errors.New("message is required")
+		}
+		payload := map[string]any{"message": strings.TrimSpace(a.Message)}
+		if k := strings.TrimSpace(a.Kind); k != "" {
+			payload["kind"] = k
+		}
+		return s.client.do(ctx, http.MethodPost, "/api/tasks/"+id+"/driver/chat", payload)
+	case "artex_driver_planner_done":
+		var a struct {
+			TaskID   string `json:"task_id"`
+			Reason   string `json:"reason"`
+			GoalsMet bool   `json:"goals_met"`
+		}
+		if err := json.Unmarshal(rawArgs, &a); err != nil {
+			return "", fmt.Errorf("invalid arguments: %w", err)
+		}
+		id, err := validateNumericID(a.TaskID, "task_id")
+		if err != nil {
+			return "", err
+		}
+		payload := map[string]any{"goals_met": a.GoalsMet}
+		if r := strings.TrimSpace(a.Reason); r != "" {
+			payload["reason"] = r
+		}
+		return s.client.do(ctx, http.MethodPost, "/api/tasks/"+id+"/driver/planner", payload)
 	default:
+		if s.inner[name] {
+			return s.callDriverInner(ctx, strings.TrimPrefix(name, "artex_"), rawArgs)
+		}
 		return "", fmt.Errorf("unknown tool: %s", name)
 	}
+}
+
+func (s *mcpServer) callDriverInner(ctx context.Context, tool string, rawArgs json.RawMessage) (string, error) {
+	var args map[string]any
+	if err := json.Unmarshal(rawArgs, &args); err != nil {
+		return "", fmt.Errorf("invalid arguments: %w", err)
+	}
+	taskID, _ := args["task_id"].(string)
+	id, err := validateNumericID(taskID, "task_id")
+	if err != nil {
+		return "", err
+	}
+	delete(args, "task_id")
+	payload := map[string]any{
+		"tool":  tool,
+		"input": args,
+	}
+	if w, _ := args["worker"].(string); strings.TrimSpace(w) != "" {
+		payload["worker"] = strings.TrimSpace(w)
+		delete(args, "worker")
+	}
+	return s.client.doTimeout(ctx, http.MethodPost, "/api/tasks/"+id+"/driver/call", payload, driverTimeout)
+}
+
+func driverTaskID(rawArgs json.RawMessage) (string, error) {
+	var a struct {
+		TaskID string `json:"task_id"`
+	}
+	if err := json.Unmarshal(rawArgs, &a); err != nil {
+		return "", fmt.Errorf("invalid arguments: %w", err)
+	}
+	return validateNumericID(a.TaskID, "task_id")
 }
 
 func (s *mcpServer) handleRequest(ctx context.Context, req rpcRequest) *rpcResponse {

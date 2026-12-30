@@ -25,12 +25,39 @@
 # The default docker-compose.yml is left untouched, so native-Linux installs,
 # where host bind mounts work, keep their ./data, ./keys and ./skills directories.
 #
+# The runner has to follow the same volume. The base file bind-mounts ./data/tasks
+# into the runner, and the runner bind-mounts that host path into each worker at
+# /workspace. Once the panel's /app/data is a named volume, ./data/tasks is a
+# different directory: the panel creates tasks/<id>/iN (ensureRunDir) on the
+# volume, and the worker's exec then fails with "chdir to cwd (/workspace/iN)"
+# because that subdirectory was never created on the host bind. File tools stay
+# on the volume, so they cannot create the worker path either. Mount the volume's
+# tasks and egress-audit subpaths into the runner and point the worker binds at
+# the volume's path inside the VM.
+#
 # Named volumes persist across rebuilds. /app/skills is seeded from the image's
 # baked skills the first time the volume is created; later image skill updates do
 # not overwrite it. Inspect or refresh the volumes from the host with, e.g.:
 #   docker compose -f docker-compose.yml -f docker-compose.desktop.yml cp artex:/app/data ./data
 #   docker compose -f docker-compose.yml -f docker-compose.desktop.yml cp ./skills/. artex:/app/skills
 services:
+  # Docker requires volume subpaths to exist before the runner can mount them.
+  # Reuse the base file's pinned postgres image for this one-shot, networkless setup.
+  artex-data-init:
+    image: postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
+    entrypoint: ["/bin/sh", "-c"]
+    command: ["mkdir -p /data/tasks /data/egress-audit"]
+    user: "0:0"
+    read_only: true
+    security_opt:
+      - "no-new-privileges:true"
+    cap_drop:
+      - ALL
+    network_mode: none
+    volumes:
+      - data:/data
+    restart: "no"
+
   artex:
     # The base file already passes ARTEX_FRAME_ANCESTORS into the artex
     # service, but the overlay is also used on its own in the desktop flow;
@@ -46,9 +73,29 @@ services:
       - skills:/app/skills
 
   artex-runner:
+    depends_on:
+      artex-data-init:
+        condition: service_completed_successfully
     # The runner shares the panel's skills volume read-only into every worker.
     volumes:
       - skills:/app/skills:ro
+      - type: volume
+        source: data
+        target: /app/data/tasks
+        volume:
+          subpath: tasks
+      - type: volume
+        source: data
+        target: /app/data/egress-audit
+        volume:
+          subpath: egress-audit
+    environment:
+      # Paths as the Docker VM sees the named volumes. The runner passes these
+      # to the daemon as the worker and proxy bind sources. A host path such as
+      # ./data/tasks is a different tree from the panel's volume.
+      ARTEX_HOST_WORKSPACE_ROOT: ${ARTEX_HOST_WORKSPACE_ROOT:-/var/lib/docker/volumes/${COMPOSE_PROJECT_NAME}_data/_data/tasks}
+      ARTEX_HOST_AUDIT_ROOT: ${ARTEX_HOST_AUDIT_ROOT:-/var/lib/docker/volumes/${COMPOSE_PROJECT_NAME}_data/_data/egress-audit}
+      ARTEX_HOST_KEYS_ROOT: ${ARTEX_HOST_KEYS_ROOT:-/var/lib/docker/volumes/${COMPOSE_PROJECT_NAME}_keys/_data}
 
 volumes:
   data:

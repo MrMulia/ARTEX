@@ -77,6 +77,7 @@ type Task struct {
 	TaskMode             string                 `json:"task_mode"`              // "goal" (default) or "coverage" (Active-SLAM frontier)
 	CoverageProfile      string                 `json:"coverage_profile,omitempty"`
 	CoverageRiskClasses  []string               `json:"coverage_risk_classes,omitempty"`
+	Driver               string                 `json:"driver"` // llm (default) or external; fixed at creation
 	FirstRunAt           int64                  `json:"first_run_at,omitempty"`
 	DeadlineAt           int64                  `json:"deadline_at,omitempty"`
 	Store                *pgdb.ExplorationStore `json:"-"`
@@ -1333,13 +1334,23 @@ func taskFromPG(pt *pgdb.Task, store *pgdb.ExplorationStore, ic *intercept.Inter
 		TaskMode:            pt.TaskMode,
 		CoverageProfile:     pt.CoverageProfile,
 		CoverageRiskClasses: append([]string(nil), pt.CoverageRiskClasses...),
+		Driver:              pt.Driver,
 		FirstRunAt:          unixOrZero(pt.FirstRunAt), DeadlineAt: unixOrZero(pt.DeadlineAt),
 		Store: store, Guard: guard.NewWithInterceptor(ic), TargetGuard: guard.NewTargetOnly(ic), notify: make(chan struct{}, 1),
 		interceptor: ic,
 	}
 	t.targetGate.Store(pt.TargetGate)
 	t.turbo.Store(pt.Turbo)
+	if t.Driver == "" {
+		t.Driver = pgdb.TaskDriverLLM
+	}
 	return t
+}
+
+// ExternalDriver reports whether this task is driven by an outside agent
+// for planning and worker execution. No ARTEX LLM provider is called.
+func (t *Task) ExternalDriver() bool {
+	return t != nil && pgdb.IsExternalDriver(t.Driver)
 }
 
 func (m *Manager) taskFromPG(pt *pgdb.Task) *Task {

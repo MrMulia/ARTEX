@@ -1210,6 +1210,29 @@ function route(m: string, path: string, seg: string[], q: URLSearchParams, b: Re
     sortMockTasks();
     return { tasks: mockTasks.map(publicMockTask), active: mockActiveTask };
   }
+  if (path === "/driver" && m === "GET") {
+    return {
+      tasks: mockTasks
+        .filter((task) => task.driver === "external")
+        .map((task) => {
+          const paused = task.paused === true || task.status === "paused";
+          const started = !paused && (task.status === "running" || task.status === "created");
+          const openIntents = mockIntents.filter(
+            (intent) => intent.state === "open" || intent.state === "running",
+          ).length;
+          return {
+            id: task.id,
+            name: task.name,
+            description: task.description,
+            goal: task.goal,
+            status: started ? "running" : task.status,
+            started,
+            paused,
+            frontier: started ? Math.max(1, openIntents) : 0,
+          };
+        }),
+    };
+  }
   if (path === "/tasks" && m === "POST") {
     let suffix = 1;
     while (mockTasks.some((item) => item.id === `t-new-${suffix}`)) suffix++;
@@ -1237,6 +1260,7 @@ function route(m: string, path: string, seg: string[], q: URLSearchParams, b: Re
       target_gate: requestedTargetGate ?? hasScope,
       target_gate_opt_out: requestedTargetGate === false,
       turbo: b.turbo !== false,
+      driver: b.driver === "external" ? "external" : "llm",
       created_at: now.toISOString(),
       created_unix: Math.floor(now.getTime() / 1000),
       paused: false,

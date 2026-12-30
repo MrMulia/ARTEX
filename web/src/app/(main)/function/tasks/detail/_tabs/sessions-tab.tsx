@@ -478,10 +478,12 @@ export function SessionsTab({
   taskId,
   taskPaused = false,
   pendingIntercepts,
+  externalDriver = false,
 }: {
   taskId: string;
   taskPaused?: boolean;
   pendingIntercepts: InterceptPendingSummary["agents"];
+  externalDriver?: boolean;
 }) {
   const approvalFocus = useApprovalFocus({ taskId });
   const [state, dispatch] = React.useReducer(sessionsTabReducer, MAIN_ID, initSessionsTabState);
@@ -1230,7 +1232,7 @@ export function SessionsTab({
   const mainSegmentUnresolved = !resolvedActive && activeId.startsWith("s-main-");
   const active = resolvedActive ?? MAIN_SESSION;
   const side = useSideQuestions(
-    mainSegmentUnresolved
+    externalDriver || mainSegmentUnresolved
       ? null
       : active.role === "mainagent"
         ? `/api/tasks/${taskId}/chat`
@@ -1470,7 +1472,7 @@ export function SessionsTab({
       .chat(text, taskId, atts.length > 0 ? atts : undefined, active.seg ?? 0)
       .then(({ mode }) => {
         chatStatusRequestRef.current++;
-        dispatch({ type: "mainChanged", patch: { chatRunning: mode === "llm" } });
+        dispatch({ type: "mainChanged", patch: { chatRunning: mode === "llm" || mode === "external" } });
       })
       .catch((e) => {
         dispatch({ type: "messageSendFailed", input: text, attachments: atts }); // restore so the user doesn't lose their text / attachments

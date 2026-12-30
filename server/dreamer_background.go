@@ -79,6 +79,9 @@ func (s *Server) startDreamer() {
 }
 
 func (s *Server) dreamerTaskEligible(t *Task) bool {
+	if t != nil && t.ExternalDriver() {
+		return false
+	}
 	l := t.lifecycleSnapshot()
 	if l.Paused || l.Queued || s.engine.IsPaused(t.ID) || s.engine.IsDeleting(t.ID) || s.engine.isSettling(t.ID) {
 		return false

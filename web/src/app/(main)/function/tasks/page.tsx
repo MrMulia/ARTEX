@@ -3201,6 +3201,7 @@ function CreateTaskSheet({
     interceptRules,
     targetGateMode,
     turbo,
+    externalDriver,
     credentials,
   } = form;
   const { profiles, companies } = state.options;
@@ -3280,6 +3281,7 @@ function CreateTaskSheet({
         coverageProfile: taskMode === "coverage" ? coverageProfile : undefined,
         targetGate: targetGateMode === "auto" ? undefined : targetGateMode === "on",
         turbo, // always sent explicitly because the server defaults omitted turbo to true
+        driver: externalDriver ? "external" : "llm",
         interceptRules: interceptRules
           .map((r) => ({ ...r, pattern: r.pattern.trim() }))
           .filter((r) => r.pattern !== ""),
@@ -3471,6 +3473,25 @@ function CreateTaskSheet({
               </FieldDescription>
             </Field>
             <Field>
+              <div className="flex items-center gap-2">
+                <Switch
+                  id="task-external-driver"
+                  aria-describedby="task-external-driver-note"
+                  checked={externalDriver}
+                  onCheckedChange={(checked) =>
+                    dispatch({ type: "formFieldChanged", patch: { externalDriver: checked } })
+                  }
+                />
+                <Label htmlFor="task-external-driver">{t("External driver (outside agent chats in Sessions)")}</Label>
+              </div>
+              <FieldDescription id="task-external-driver-note">
+                {t(
+                  "Off by default. When on, Cursor or another outside agent is the planner and the worker. ARTEX does not call an LLM. The outside agent answers Sessions chat, runs planning rounds, claims worker lanes, and runs tools through MCP. Sandbox, scope, intercept rules and approvals still apply. Approvals stay in this UI.",
+                )}
+              </FieldDescription>
+            </Field>
+            {!externalDriver && (
+            <Field>
               <FieldLabel htmlFor="llm-profiles">{t("LLM config chain")}</FieldLabel>
               <TaskLLMProfileChain
                 profiles={profiles}
@@ -3482,11 +3503,10 @@ function CreateTaskSheet({
                 portalContainer={sheetContentRef}
               />
               <FieldDescription>
-                {t(
-                  "Reorder profiles to choose worker rotation order or failover priority. Saving the chain resets exhausted profiles.",
-                )}
+                {t("Reorder profiles to choose worker rotation order or failover priority. Saving the chain resets exhausted profiles.")}
               </FieldDescription>
             </Field>
+            )}
             <Field>
               <FieldLabel htmlFor="task-credentials">{t("Test accounts (optional)")}</FieldLabel>
               <div className="grid gap-2">

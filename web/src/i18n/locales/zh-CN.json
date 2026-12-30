@@ -3072,5 +3072,20 @@
   "Reapply": "重新应用",
   "{label} is no longer the active entry, so nothing was changed. Activate it if you want to switch to it.": "{label} 已不再是活动条目，因此未做任何更改。如需切换到它，请激活它。",
   "That is the placeholder for a hidden saved value, not a proxy address.": "这是隐藏的已保存值的占位符，不是代理地址。",
-  "A proxy is saved (hidden). Type a new address to replace it, or Clear for a direct connection.": "已保存一个代理（已隐藏）。输入新地址可替换它，或点击清除改为直连。"
+  "A proxy is saved (hidden). Type a new address to replace it, or Clear for a direct connection.": "已保存一个代理（已隐藏）。输入新地址可替换它，或点击清除改为直连。",
+  "External driver (outside agent runs the task)": "外部驱动（由外部智能体执行任务）",
+  "Off by default. When on, this task starts without an LLM profile. An outside agent such as Cursor claims intents and calls the same guarded tools. Sandbox, scope, intercept rules and approvals still apply. Approvals stay in this UI.": "默认关闭。开启后，此任务无需 LLM 配置即可启动。Cursor 等外部智能体会认领意图并调用同一套受控工具。沙盒、范围、拦截规则和审批仍然生效。审批仍在此界面完成。",
+  "External driver": "外部驱动",
+  "Connect an outside agent to run tasks that were created with External driver.": "连接外部智能体，以运行已开启外部驱动的任务。",
+  "An outside agent such as Cursor runs these tasks. ARTEX keeps the sandbox, scope, intercept rules, approvals, graphs and evidence.": "Cursor 等外部智能体执行这些任务。ARTEX 仍负责沙盒、范围、拦截规则、审批、图谱和证据。",
+  "External tasks stay idle until an outside agent claims an intent. Connect an MCP client with ARTEX_URL and ARTEX_TOKEN, then claim, call tools, and finish.": "外部任务会保持空闲，直到外部智能体认领意图。用 ARTEX_URL 和 ARTEX_TOKEN 连接 MCP 客户端，然后认领、调用工具并结束。",
+  "MCP connection": "MCP 连接",
+  "Use the operator session token from this browser, or a token issued for the MCP client. Never paste the token into a chat.": "使用此浏览器中的操作员会话令牌，或为 MCP 客户端签发的令牌。不要把令牌贴进聊天。",
+  "External tasks": "外部任务",
+  "A started task with open intents is waiting for a driver, even while the engine badge says Idle.": "已启动且仍有开放意图的任务正在等待驱动，即使引擎徽章显示为空闲。",
+  "No external-driver tasks yet. Create a task and turn on External driver.": "还没有外部驱动任务。请创建任务并开启外部驱动。",
+  "Claimed": "已认领",
+  "Waiting for driver": "等待驱动",
+  "Open task": "打开任务",
+  "Starting": "正在启动"
 }

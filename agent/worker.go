@@ -787,9 +787,6 @@ func (w *Worker) execute(ctx context.Context, name string, taskID int64, as *db.
 	// then augment with the agent's visible skills/MCP. During the SDK settlement
 	// phase, Bash is hidden via Settlement.DisabledTools (no local gating needed).
 	base := append(tsx.DropUnconfiguredGhidraTools(tsx.DropCoverageTools(tsx.WorkerTools())), w.extraTools...)
-	base = withWireTools(ctx, tsx, base)
-	// Keep Glob and MultiEdit excluded. Grep uses the same root as Read.
-	base = append(base, workerDefaultTools(w.workDir)...)
 	ctx = WithRunInfo(ctx, RunInfo{TaskID: taskID, ExplorationID: explorationID(ts), IntentID: intent.ID})
 	// Worker-only loop guards: the failure-loop guard pauses the intent for
 	// operator input after three identical deterministic tool failures (#894);
@@ -803,7 +800,11 @@ func (w *Worker) execute(ctx context.Context, name string, taskID int64, as *db.
 			return RecordGateConstantFact(ts, intent.ID, gRec)
 		},
 	})
-	tools, def, cleanup := AugmentTools(WithToolQuery(ctx, nodeSummary(intent)), "worker", base)
+	tools, def, cleanup := FinalizeExecutionTools(ctx, tsx, base, ExecutionToolOpts{
+		WorkDir:       w.workDir,
+		AgentKey:      "worker",
+		IntentSummary: nodeSummary(intent),
+	})
 	defer cleanup()
 
 	// The intent is the worker's [sole duty, an invariant across the whole run] → it

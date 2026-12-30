@@ -46,6 +46,9 @@ func (s *Server) resolutionFromProfile(p *db.LLMProfile, source string) taskLLMR
 // role Agent binding -> explicit task chain -> active/global environment config.
 // Database failures are returned rather than represented as an unavailable model.
 func (s *Server) resolveTaskRoleLLM(t *Task, agentKey string) (taskLLMResolution, error) {
+	if t != nil && t.ExternalDriver() {
+		return externalDriverResolution(), nil
+	}
 	if s == nil || s.m == nil || s.m.pg == nil {
 		return taskLLMResolution{}, fmt.Errorf("database unavailable")
 	}

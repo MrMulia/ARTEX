@@ -1220,6 +1220,29 @@ func (s *ExplorationStore) FactsYielded(intentID int64) ([]int64, error) {
 	return ids, rows.Err()
 }
 
+// NodesYielded returns the ids of nodes of kind that an intent produced
+// (intent --yields--> node), oldest first.
+func (s *ExplorationStore) NodesYielded(intentID int64, kind string) ([]int64, error) {
+	rows, err := s.db.Query(`SELECT n.id
+		FROM exploration_edges e
+		JOIN exploration_nodes n ON n.id=e.dst_id AND n.exploration_id=e.exploration_id
+		WHERE e.exploration_id=$1 AND e.src_id=$2 AND e.rel=$3 AND n.kind=$4
+		ORDER BY n.id`, s.expID, intentID, RelYields, kind)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}
+
 // FindingLineage returns the sub-DAG that leads FROM the exploration root TO the
 // given node: the node itself plus all its ancestors (nodes reverse-reachable by
 // following edges backward), and every edge whose both endpoints are in that set.

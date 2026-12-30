@@ -89,6 +89,8 @@ func TestMCPStdioServeFullProtocolAndTools(t *testing.T) {
 			_, _ = w.Write([]byte(`{"findings":[{"id":9,"severity":"high"}]}`))
 		case r.Method == http.MethodPost && r.URL.Path == "/api/exploration/findings/9/retests":
 			_, _ = w.Write([]byte(`{"retest":{"id":4,"status":"running"}}`))
+		case r.Method == http.MethodGet && r.URL.Path == "/api/tasks/12/driver":
+			_, _ = w.Write([]byte(`{"task_id":"12","driver":"external","frontier":[]}`))
 		default:
 			w.WriteHeader(http.StatusNotFound)
 			_, _ = w.Write([]byte(`{"error":"not found"}`))
@@ -113,6 +115,7 @@ func TestMCPStdioServeFullProtocolAndTools(t *testing.T) {
 		`{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"artex_list_findings","arguments":{"task_id":"12"}}}`,
 		`{"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"artex_start_finding_retest","arguments":{"finding_id":"9","notes":"verify fix"}}}`,
 		`{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"artex_get_task","arguments":{"task_id":"../etc/passwd"}}}`,
+		`{"jsonrpc":"2.0","id":11,"method":"tools/call","params":{"name":"artex_driver_status","arguments":{"task_id":"12"}}}`,
 		`{"jsonrpc":"2.0","id":10,"method":"unknown/method"}`,
 		`{not-valid-json`,
 	}, "\n") + "\n"
@@ -123,9 +126,9 @@ func TestMCPStdioServeFullProtocolAndTools(t *testing.T) {
 	}
 
 	lines := strings.Split(strings.TrimSpace(out.String()), "\n")
-	// 12 input lines minus 1 notification = 11 responses.
-	if len(lines) != 11 {
-		t.Fatalf("got %d responses, want 11:\n%s", len(lines), out.String())
+	// 13 input lines minus 1 notification = 12 responses.
+	if len(lines) != 12 {
+		t.Fatalf("got %d responses, want 12:\n%s", len(lines), out.String())
 	}
 
 	// Verify initialize.
@@ -133,19 +136,22 @@ func TestMCPStdioServeFullProtocolAndTools(t *testing.T) {
 		t.Errorf("bad initialize response: %s", lines[0])
 	}
 	// Verify tools/list exposes read/operator tools and never exposes approval bypass.
-	if !strings.Contains(lines[2], `"artex_get_task_frontier"`) || strings.Contains(lines[2], `"decide_approval"`) {
+	if !strings.Contains(lines[2], `"artex_get_task_frontier"`) || !strings.Contains(lines[2], `"artex_driver_call"`) || !strings.Contains(lines[2], `"artex_Bash"`) || !strings.Contains(lines[2], `"artex_set_goals"`) || strings.Contains(lines[2], `"decide_approval"`) {
 		t.Errorf("unexpected tools/list: %s", lines[2])
 	}
 	// Verify path traversal task_id was rejected with isError:true and never hit HTTP server.
 	if !strings.Contains(lines[8], `"isError":true`) || !strings.Contains(lines[8], "positive integer") {
 		t.Errorf("expected invalid task_id error, got %s", lines[8])
 	}
-	// Verify unknown method (-32601) and parse error (-32700).
-	if !strings.Contains(lines[9], `-32601`) {
-		t.Errorf("expected -32601, got %s", lines[9])
+	if !strings.Contains(lines[9], `external`) || !strings.Contains(lines[9], `frontier`) {
+		t.Errorf("expected driver status, got %s", lines[9])
 	}
-	if !strings.Contains(lines[10], `-32700`) {
-		t.Errorf("expected -32700, got %s", lines[10])
+	// Verify unknown method (-32601) and parse error (-32700).
+	if !strings.Contains(lines[10], `-32601`) {
+		t.Errorf("expected -32601, got %s", lines[10])
+	}
+	if !strings.Contains(lines[11], `-32700`) {
+		t.Errorf("expected -32700, got %s", lines[11])
 	}
 
 	for _, auth := range seenAuth {
@@ -159,6 +165,7 @@ func TestMCPStdioServeFullProtocolAndTools(t *testing.T) {
 		"GET /api/tasks/12/coverage/frontier?limit=25",
 		"GET /api/exploration/findings?task=12",
 		"POST /api/exploration/findings/9/retests",
+		"GET /api/tasks/12/driver",
 	}
 	if strings.Join(seenPaths, "|") != strings.Join(wantPaths, "|") {
 		t.Fatalf("seen paths = %#v, want %#v", seenPaths, wantPaths)

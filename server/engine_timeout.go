@@ -524,17 +524,23 @@ func (e *Engine) runFinalPlannerRound(ctx context.Context, t *Task, budget bool,
 		return false
 	}
 	planner, _ := e.snapshotFor(t)
-	for planner == nil {
-		if sleepCtx(ctx, deadlinePollInterval) {
+	if t.ExternalDriver() {
+		if e.externalPlan == nil {
 			return false
 		}
-		if isTerminalStatus(e.m.TaskStatus(t.ID)) {
-			return false
+	} else {
+		for planner == nil {
+			if sleepCtx(ctx, deadlinePollInterval) {
+				return false
+			}
+			if isTerminalStatus(e.m.TaskStatus(t.ID)) {
+				return false
+			}
+			if e.IsDeleting(t.ID) {
+				return false
+			}
+			planner, _ = e.snapshotFor(t)
 		}
-		if e.IsDeleting(t.ID) {
-			return false
-		}
-		planner, _ = e.snapshotFor(t)
 	}
 	// Independent ctx (not wired to execCancel, so a pause/hard cancel cannot interrupt this
 	// final round), with Final injecting the task-timeout words.
@@ -548,15 +554,22 @@ func (e *Engine) runFinalPlannerRound(ctx context.Context, t *Task, budget bool,
 	}
 	defer e.decInflight(t.ID)
 	emit := func(r db.Activity) { e.emitActivity(t, r) }
+	round := e.nextPlannerRound(t.ID)
 	e.emitActivity(t, db.Activity{Worker: "planner", Kind: "round",
-		Summary: fmt.Sprintf("%s · final judgment (round %d)", label, e.nextPlannerRound(t.ID))})
+		Summary: fmt.Sprintf("%s · final judgment (round %d)", label, round)})
 	tTaskID, _ := strconv.ParseInt(t.ID, 10, 64)
 	// The final round judges, it does not explore: a gated call never waits here.
 	fctx = e.plannerGateContext(fctx, t, 0)
-	e.BeginLLMCall(t.ID)
 	triggers := e.filterStaleTransientHints(t.drainTriggers())
-	met, reason, err := planner.Plan(fctx, tTaskID, e.m.assets, t.Store, t.Goal, triggers, t.TargetGuard.Hooks(), emit)
-	e.EndLLMCall(t.ID)
+	var reason string
+	var err error
+	if t.ExternalDriver() {
+		met, reason, err = e.externalPlan(fctx, t, round, "final", triggers)
+	} else {
+		e.BeginLLMCall(t.ID)
+		met, reason, err = planner.Plan(fctx, tTaskID, e.m.assets, t.Store, t.Goal, triggers, t.TargetGuard.Hooks(), emit)
+		e.EndLLMCall(t.ID)
+	}
 	if err != nil {
 		log.Printf("[deadline] task %s final planning error: %v", t.ID, err)
 		if fctx.Err() == nil {

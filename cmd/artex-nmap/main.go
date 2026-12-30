@@ -38,10 +38,12 @@ import (
 )
 
 const (
-	maxProbes       = 1024 // connections through the proxy per run
+	maxProbes       = 2048 // connections through the proxy per run (override: ARTEX_NMAP_MAX_PROBES)
 	defaultInFlight = 16
 	defaultTopPorts = 1000
-	listThreshold   = 25 // non-open ports listed one by one up to this count
+	fastScanPorts   = 100 // nmap -F
+	listThreshold   = 25  // non-open ports listed one by one up to this count
+	bannerMaxBytes  = 256
 	stateOpen       = "open"
 	stateClosed     = "closed"
 	stateUnknown    = "inconclusive"
@@ -54,7 +56,7 @@ var (
 	servicesPath = "/usr/share/nmap/nmap-services"
 )
 
-const supportedHelp = "Supported: -sT -Pn -n -6 -p <ports> -oN <file> -oX <file> --open --reason -v -d -T<0-5> --max-rate <n> --max-retries <n> --unprivileged, and IP address or host name targets."
+const supportedHelp = "Supported: -sT -Pn -n -6 -F (fast 100 ports) --top-ports <n> -p <ports> -oN <file> -oX <file> --open --reason --banner (read first bytes on open ports) -v -d -T<0-5> --max-rate <n> --max-retries <n> --unprivileged, and IP address or host name targets."
 
 const bypassNote = "Do not run /usr/bin/nmap instead: the worker has no direct route, so its filtered or net-unreach results are inconclusive, not evidence."
 
@@ -77,16 +79,30 @@ type options struct {
 	xmlPath    string
 	normalPath string
 	openOnly   bool
+	banner     bool
 	inFlight   int
 	maxRate    float64
 }
 
 type result struct {
-	target string
-	port   int
-	state  string
-	reason string
-	proxy  bool // a TCP connection to the proxy was made
+	target  string
+	port    int
+	state   string
+	reason  string
+	banner  string
+	proxy   bool // a TCP connection to the proxy was made
+}
+
+func probesPerRunLimit() int {
+	raw := strings.TrimSpace(os.Getenv("ARTEX_NMAP_MAX_PROBES"))
+	if raw == "" {
+		return maxProbes
+	}
+	n, err := strconv.Atoi(raw)
+	if err != nil || n < 1 || n > 8192 {
+		return maxProbes
+	}
+	return n
 }
 
 func main() {
@@ -155,8 +171,11 @@ func unsupported(opt string) error {
 }
 
 func parseArgs(args []string, top []int) (*options, error) {
+	limit := probesPerRunLimit()
 	o := &options{args: args, inFlight: defaultInFlight}
 	portsSet := false
+	topN := 0
+	fast := false
 	value := func(i *int, opt, attached string) (string, error) {
 		if attached != "" {
 			return attached, nil
@@ -181,9 +200,21 @@ func parseArgs(args []string, top []int) (*options, error) {
 			name, attached = a, ""
 		}
 		switch {
-		case name == "-sT" || name == "-Pn" || name == "-n" || name == "--open" || name == "--reason" ||
-			name == "--unprivileged" || name == "-6" || strings.Trim(name, "-v") == "" || strings.Trim(name, "-d") == "":
+		case name == "-sT" || name == "-Pn" || name == "-n" || name == "-F" || name == "--open" || name == "--reason" ||
+			name == "--banner" || name == "--unprivileged" || name == "-6" || strings.Trim(name, "-v") == "" || strings.Trim(name, "-d") == "":
 			o.openOnly = o.openOnly || name == "--open"
+			o.banner = o.banner || name == "--banner"
+			fast = fast || name == "-F"
+		case name == "--top-ports" || strings.HasPrefix(name, "--top-ports="):
+			v, err := value(&i, "--top-ports", strings.TrimPrefix(name, "--top-ports="))
+			if err != nil {
+				return nil, err
+			}
+			n, err := strconv.Atoi(v)
+			if err != nil || n < 1 || n > 65535 {
+				return nil, fmt.Errorf("invalid --top-ports %q", v)
+			}
+			topN = n
 		case name == "--max-retries":
 			v, err := value(&i, name, attached)
 			if err != nil {
@@ -243,18 +274,38 @@ func parseArgs(args []string, top []int) (*options, error) {
 	if len(o.targets) == 0 {
 		return nil, errors.New("no target given")
 	}
+	if portsSet && (topN > 0 || fast) {
+		return nil, errors.New("use either -p or --top-ports/-F, not both")
+	}
 	if !portsSet {
-		if len(top) == 0 {
-			return nil, fmt.Errorf("no port list: give the ports with -p (at most %d connections per run)", maxProbes)
+		switch {
+		case topN > 0:
+			o.ports = topPortsSlice(top, topN)
+		case fast:
+			o.ports = topPortsSlice(top, fastScanPorts)
+		default:
+			if len(top) == 0 {
+				return nil, fmt.Errorf("no port list: give the ports with -p, --top-ports, or -F (at most %d connections per run)", limit)
+			}
+			o.ports = append([]int(nil), top...)
 		}
-		o.ports = append([]int(nil), top...)
 		sort.Ints(o.ports)
 	}
 	o.targets = dedupe(o.targets)
-	if n := len(o.targets) * len(o.ports); n > maxProbes {
-		return nil, fmt.Errorf("the scan would open %d connections through the task proxy; the limit is %d per run: scan fewer ports or targets per run", n, maxProbes)
+	if n := len(o.targets) * len(o.ports); n > limit {
+		return nil, fmt.Errorf("the scan would open %d connections through the task proxy; the limit is %d per run: scan fewer ports or targets per run", n, limit)
 	}
 	return o, nil
+}
+
+func topPortsSlice(freqSorted []int, n int) []int {
+	if n <= 0 {
+		return nil
+	}
+	if n > len(freqSorted) {
+		n = len(freqSorted)
+	}
+	return append([]int(nil), freqSorted[:n]...)
 }
 
 func dedupe(in []string) []string {
@@ -316,8 +367,9 @@ func parsePorts(spec string) ([]int, error) {
 		if err1 != nil || err2 != nil || a < 1 || b > 65535 || a > b {
 			return nil, fmt.Errorf("invalid port spec %q: use numbers and ranges such as 22,80,8000-8100", part)
 		}
-		if b-a >= maxProbes {
-			return nil, fmt.Errorf("port range %q is more than %d ports; the limit is %d connections per run", part, maxProbes, maxProbes)
+		limit := probesPerRunLimit()
+		if b-a >= limit {
+			return nil, fmt.Errorf("port range %q is more than %d ports; the limit is %d connections per run", part, limit, limit)
 		}
 		for p := a; p <= b; p++ {
 			if !seen[p] {
@@ -428,7 +480,7 @@ func scan(proxy string, o *options) []result {
 		go func(r *result) {
 			defer wg.Done()
 			defer func() { <-sem }()
-			r.state, r.reason, r.proxy = probe(ctx, proxy, r.target, r.port)
+			r.state, r.reason, r.banner, r.proxy = probe(ctx, proxy, r.target, r.port, o.banner)
 		}(&jobs[i])
 	}
 	wg.Wait()
@@ -460,34 +512,36 @@ func replyState(code byte) (state, reason string) {
 }
 
 // probe makes one SOCKS5 CONNECT through the proxy (RFC 1928, no
-// authentication) and reports the state its reply code proves.
-func probe(ctx context.Context, proxy, target string, port int) (state, reason string, reached bool) {
+// authentication) and reports the state its reply code proves. When
+// grabBanner is true and the port is open, read up to bannerMaxBytes for
+// light service identification (not full nmap -sV).
+func probe(ctx context.Context, proxy, target string, port int, grabBanner bool) (state, reason, banner string, reached bool) {
 	pctx, cancel := context.WithTimeout(ctx, probeTimeout)
 	defer cancel()
 	var d net.Dialer
 	c, err := d.DialContext(pctx, "tcp", proxy)
 	if err != nil {
 		if ctx.Err() != nil {
-			return stateUnknown, "time-limit", false
+			return stateUnknown, "time-limit", "", false
 		}
 		if pctx.Err() != nil {
-			return stateUnknown, "proxy-timeout", false
+			return stateUnknown, "proxy-timeout", "", false
 		}
-		return stateUnknown, "proxy-unreachable", false
+		return stateUnknown, "proxy-unreachable", "", false
 	}
 	defer c.Close()
 	if dl, ok := pctx.Deadline(); ok {
 		_ = c.SetDeadline(dl)
 	}
-	fail := func(err error) (string, string, bool) {
+	fail := func(err error) (string, string, string, bool) {
 		var ne net.Error
 		switch {
 		case ctx.Err() != nil:
-			return stateUnknown, "time-limit", true
+			return stateUnknown, "time-limit", "", true
 		case errors.As(err, &ne) && ne.Timeout():
-			return stateUnknown, "proxy-timeout", true
+			return stateUnknown, "proxy-timeout", "", true
 		}
-		return stateUnknown, "proxy-error", true
+		return stateUnknown, "proxy-error", "", true
 	}
 	req := []byte{0x05, 0x01, 0x00}
 	if a, err := netip.ParseAddr(target); err == nil && a.Is4() {
@@ -523,7 +577,27 @@ func probe(ctx context.Context, proxy, target string, port int) (state, reason s
 		return stateUnknown, "proxy-error", true
 	}
 	state, reason = replyState(buf[1])
-	return state, reason, true
+	if state == stateOpen && grabBanner {
+		banner = readBanner(c, port)
+	}
+	return state, reason, banner, true
+}
+
+func readBanner(c net.Conn, port int) string {
+	_ = c.SetDeadline(time.Now().Add(2 * time.Second))
+	if port == 80 || port == 8080 || port == 8000 || port == 443 || port == 8443 {
+		_, _ = c.Write([]byte("GET / HTTP/1.0\r\nHost: localhost\r\n\r\n"))
+	}
+	buf := make([]byte, bannerMaxBytes)
+	n, _ := c.Read(buf)
+	if n == 0 {
+		return ""
+	}
+	s := strings.TrimSpace(string(buf[:n]))
+	if len(s) > 120 {
+		s = s[:120] + "..."
+	}
+	return s
 }
 
 func serviceName(services map[int]string, port int) string {
@@ -587,7 +661,11 @@ func renderNormal(proxy string, o *options, results []result, services map[int]s
 		if len(listed) > 0 {
 			fmt.Fprintf(&b, "%-9s %-12s %-15s %s\n", "PORT", "STATE", "SERVICE", "REASON")
 			for _, r := range listed {
-				fmt.Fprintf(&b, "%-9s %-12s %-15s %s\n", strconv.Itoa(r.port)+"/tcp", r.state, serviceName(services, r.port), r.reason)
+				svc := serviceName(services, r.port)
+				if r.banner != "" {
+					svc += " (" + r.banner + ")"
+				}
+				fmt.Fprintf(&b, "%-9s %-12s %-15s %s\n", strconv.Itoa(r.port)+"/tcp", r.state, svc, r.reason)
 			}
 		}
 		if len(unknown) > 0 {
@@ -622,8 +700,9 @@ type xPort struct {
 	PortID   int    `xml:"portid,attr"`
 	State    xState `xml:"state"`
 	Service  struct {
-		Name   string `xml:"name,attr"`
-		Method string `xml:"method,attr"`
+		Name    string `xml:"name,attr"`
+		Method  string `xml:"method,attr"`
+		Product string `xml:"product,attr,omitempty"`
 	} `xml:"service"`
 }
 
@@ -682,6 +761,9 @@ func renderXML(o *options, results []result, services map[int]string) []byte {
 			}
 			p := xPort{Protocol: "tcp", PortID: r.port, State: xState{State: r.state, Reason: r.reason}}
 			p.Service.Name, p.Service.Method = serviceName(services, r.port), "table"
+			if r.banner != "" {
+				p.Service.Method, p.Service.Product = "probed", r.banner
+			}
 			if r.state == stateOpen {
 				h.Status = xState{State: "up", Reason: "proxy-connect"}
 			} else if r.state == stateClosed && h.Status.State != "up" {

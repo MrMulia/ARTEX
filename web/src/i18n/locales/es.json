@@ -3072,5 +3072,20 @@
   "Reapply": "Volver a aplicar",
   "{label} is no longer the active entry, so nothing was changed. Activate it if you want to switch to it.": "{label} ya no es la entrada activa, así que no se cambió nada. Actívala si quieres cambiar a ella.",
   "That is the placeholder for a hidden saved value, not a proxy address.": "Ese es el marcador de un valor guardado oculto, no una dirección de proxy.",
-  "A proxy is saved (hidden). Type a new address to replace it, or Clear for a direct connection.": "Hay un proxy guardado (oculto). Escribe una dirección nueva para reemplazarlo, o Borrar para una conexión directa."
+  "A proxy is saved (hidden). Type a new address to replace it, or Clear for a direct connection.": "Hay un proxy guardado (oculto). Escribe una dirección nueva para reemplazarlo, o Borrar para una conexión directa.",
+  "External driver (outside agent runs the task)": "Controlador externo (un agente externo ejecuta la tarea)",
+  "Off by default. When on, this task starts without an LLM profile. An outside agent such as Cursor claims intents and calls the same guarded tools. Sandbox, scope, intercept rules and approvals still apply. Approvals stay in this UI.": "Desactivado por defecto. Al activarlo, esta tarea arranca sin un perfil LLM. Un agente externo como Cursor reclama intenciones y llama a las mismas herramientas protegidas. El sandbox, el alcance, las reglas de interceptación y las aprobaciones siguen aplicando. Las aprobaciones se quedan en esta interfaz.",
+  "External driver": "Controlador externo",
+  "Connect an outside agent to run tasks that were created with External driver.": "Conecta un agente externo para ejecutar las tareas creadas con controlador externo.",
+  "An outside agent such as Cursor runs these tasks. ARTEX keeps the sandbox, scope, intercept rules, approvals, graphs and evidence.": "Un agente externo como Cursor ejecuta estas tareas. ARTEX conserva el sandbox, el alcance, las reglas de interceptación, las aprobaciones, los grafos y la evidencia.",
+  "External tasks stay idle until an outside agent claims an intent. Connect an MCP client with ARTEX_URL and ARTEX_TOKEN, then claim, call tools, and finish.": "Las tareas externas permanecen inactivas hasta que un agente externo reclama una intención. Conecta un cliente MCP con ARTEX_URL y ARTEX_TOKEN, luego reclama, llama herramientas y termina.",
+  "MCP connection": "Conexión MCP",
+  "Use the operator session token from this browser, or a token issued for the MCP client. Never paste the token into a chat.": "Usa el token de sesión del operador de este navegador, o un token emitido para el cliente MCP. No pegues el token en un chat.",
+  "External tasks": "Tareas externas",
+  "A started task with open intents is waiting for a driver, even while the engine badge says Idle.": "Una tarea iniciada con intenciones abiertas espera un controlador, aunque la insignia del motor diga Inactivo.",
+  "No external-driver tasks yet. Create a task and turn on External driver.": "Aún no hay tareas con controlador externo. Crea una tarea y activa Controlador externo.",
+  "Claimed": "Reclamada",
+  "Waiting for driver": "Esperando controlador",
+  "Open task": "Abrir tarea",
+  "Starting": "Iniciando"
 }

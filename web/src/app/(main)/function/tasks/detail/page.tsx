@@ -32,6 +32,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Popover,
@@ -99,6 +100,25 @@ function taskLLMDraft(task: Task): TaskLLMDraft {
 }
 
 function TaskLLMControl({ task, profiles, onUpdated }: { task: Task; profiles: LLMProfile[]; onUpdated: () => void }) {
+  if (task.driver === "external") {
+    return (
+      <Button size="sm" variant="outline" asChild>
+        <Link href="/system/llm?tab=driver">{t("External driver")}</Link>
+      </Button>
+    );
+  }
+  return <TaskLLMProfileControl task={task} profiles={profiles} onUpdated={onUpdated} />;
+}
+
+function TaskLLMProfileControl({
+  task,
+  profiles,
+  onUpdated,
+}: {
+  task: Task;
+  profiles: LLMProfile[];
+  onUpdated: () => void;
+}) {
   const [state, dispatch] = React.useReducer(taskLLMControlReducer, task, (initialTask) =>
     initTaskLLMControlState(taskLLMDraft(initialTask)),
   );
@@ -250,10 +270,11 @@ function TaskDetailInner() {
   const id = searchParams.get("id") ?? "";
   const [state, dispatch] = React.useReducer(taskDetailReducer, initialTaskDetailState);
   const { task, paused, loaded } = state.detail;
+  const visibleTabs = TABS.filter((tabItem) => !(task?.driver === "external" && tabItem.value === "dreamer"));
   const [tab, setTab] = useQueryState(
     "tab",
     "sessions",
-    TABS.map((tab) => tab.value),
+    visibleTabs.map((tabItem) => tabItem.value),
   );
   const { pendingSummary, profiles } = state;
   const interceptPendingCount = pendingSummary.total;
@@ -540,7 +561,7 @@ function TaskDetailInner() {
         {/* Tabs */}
         <div className="no-scrollbar min-w-0 overflow-x-auto">
           <TabsList variant="default" className="min-w-max">
-            {TABS.map((tabItem) => (
+            {visibleTabs.map((tabItem) => (
               <TabsTrigger key={tabItem.value} value={tabItem.value}>
                 {tabItem.label}
                 {tabItem.value === "intercept" && interceptPendingCount > 0 && (
@@ -557,7 +578,7 @@ function TaskDetailInner() {
       {/* Tab content */}
       <div className="flex-1 p-4 lg:p-6">
         <TabsContent value="sessions" className="mt-0">
-          <SessionsTab taskId={id} taskPaused={task?.status === "paused"} pendingIntercepts={pendingSummary.agents} />
+          <SessionsTab taskId={id} taskPaused={task?.status === "paused"} pendingIntercepts={pendingSummary.agents} externalDriver={task?.driver === "external"} />
         </TabsContent>
         <TabsContent value="overview" className="mt-0">
           <OverviewTab taskId={id} />

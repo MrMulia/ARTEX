@@ -3072,5 +3072,20 @@
   "Reapply": "重新套用",
   "{label} is no longer the active entry, so nothing was changed. Activate it if you want to switch to it.": "{label} 已不再是生效中的條目，因此未做任何更改。如需切換到它，請將它設為生效。",
   "That is the placeholder for a hidden saved value, not a proxy address.": "這是隱藏的已儲存值的預留位置，不是代理位址。",
-  "A proxy is saved (hidden). Type a new address to replace it, or Clear for a direct connection.": "已儲存一個代理（已隱藏）。輸入新位址可取代它，或點選清除改為直連。"
+  "A proxy is saved (hidden). Type a new address to replace it, or Clear for a direct connection.": "已儲存一個代理（已隱藏）。輸入新位址可取代它，或點選清除改為直連。",
+  "External driver (outside agent runs the task)": "外部驅動（由外部智慧體執行任務）",
+  "Off by default. When on, this task starts without an LLM profile. An outside agent such as Cursor claims intents and calls the same guarded tools. Sandbox, scope, intercept rules and approvals still apply. Approvals stay in this UI.": "預設關閉。開啟後，此任務無需 LLM 設定即可啟動。Cursor 等外部智慧體會認領意圖並呼叫同一套受控工具。沙盒、範圍、攔截規則和審批仍然生效。審批仍在此介面完成。",
+  "External driver": "外部驅動",
+  "Connect an outside agent to run tasks that were created with External driver.": "連接外部智慧體，以執行已開啟外部驅動的任務。",
+  "An outside agent such as Cursor runs these tasks. ARTEX keeps the sandbox, scope, intercept rules, approvals, graphs and evidence.": "Cursor 等外部智慧體執行這些任務。ARTEX 仍負責沙盒、範圍、攔截規則、審批、圖譜和證據。",
+  "External tasks stay idle until an outside agent claims an intent. Connect an MCP client with ARTEX_URL and ARTEX_TOKEN, then claim, call tools, and finish.": "外部任務會保持空閒，直到外部智慧體認領意圖。用 ARTEX_URL 和 ARTEX_TOKEN 連接 MCP 用戶端，然後認領、呼叫工具並結束。",
+  "MCP connection": "MCP 連線",
+  "Use the operator session token from this browser, or a token issued for the MCP client. Never paste the token into a chat.": "使用此瀏覽器中的操作員工作階段權杖，或為 MCP 用戶端簽發的權杖。不要把權杖貼進聊天。",
+  "External tasks": "外部任務",
+  "A started task with open intents is waiting for a driver, even while the engine badge says Idle.": "已啟動且仍有開放意圖的任務正在等待驅動，即使引擎徽章顯示為空閒。",
+  "No external-driver tasks yet. Create a task and turn on External driver.": "還沒有外部驅動任務。請建立任務並開啟外部驅動。",
+  "Claimed": "已認領",
+  "Waiting for driver": "等待驅動",
+  "Open task": "開啟任務",
+  "Starting": "正在啟動"
 }

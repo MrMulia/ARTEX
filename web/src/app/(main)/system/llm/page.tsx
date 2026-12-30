@@ -46,6 +46,7 @@ import type { LLMPoolMember, LLMPoolStatus, LLMProfile } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 import { CachePolicyPreview } from "./_components/cache-policy-preview";
+import { ExternalDriverPanel } from "./_components/external-driver";
 import { ModelCatalog, ProfileWindowHint } from "./_components/model-catalog";
 import { ProfileRetryFields, RetryPolicyPanel, ZERO_OVERRIDE } from "./_components/retry";
 import { initialLLMPageState, llmPageReducer } from "./_state/llm-page.reducer";
@@ -1386,7 +1387,7 @@ function ProfileSheet({
 // ─────────────────────────────────────────────────────────────────────────────
 
 export default function LLMPage() {
-  const [tab, setTab] = useQueryState("tab", "profiles", ["profiles", "retry"]);
+  const [tab, setTab] = useQueryState("tab", "profiles", ["profiles", "retry", "driver"]);
   const [state, dispatch] = React.useReducer(llmPageReducer, initialLLMPageState);
   const { poolOpen } = state;
   // The drawer's open flag and its content are stored separately (see LLMProfileEditor). editing = null means create.
@@ -1459,30 +1460,35 @@ export default function LLMPage() {
         <div>
           <h1 className="font-semibold text-xl tracking-tight">LLM</h1>
           <p className="text-muted-foreground text-sm">
-            {t(
-              "Format / model / rate-limit settings shared by all agents. Click a card to edit it; the starred card is the active profile.",
-            )}
+            {tab === "driver"
+              ? t("Connect an outside agent to run tasks that were created with External driver.")
+              : t(
+                  "Format / model / rate-limit settings shared by all agents. Click a card to edit it; the starred card is the active profile.",
+                )}
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <Button size="sm" variant="outline" onClick={() => setPoolOpen(true)}>
-            <ZapIcon /> {t("Pool settings")}
-            {poolOn && (
-              <Badge variant="outline" className="ms-1 border-emerald-500/50 text-emerald-600 dark:text-emerald-400">
-                {t("On")}
-              </Badge>
-            )}
-          </Button>
-          <Button size="sm" variant="outline" onClick={() => openEditor(null)}>
-            <PlusIcon /> {t("Create")}
-          </Button>
-        </div>
+        {tab !== "driver" && (
+          <div className="flex items-center gap-2">
+            <Button size="sm" variant="outline" onClick={() => setPoolOpen(true)}>
+              <ZapIcon /> {t("Pool settings")}
+              {poolOn && (
+                <Badge variant="outline" className="ms-1 border-emerald-500/50 text-emerald-600 dark:text-emerald-400">
+                  {t("On")}
+                </Badge>
+              )}
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => openEditor(null)}>
+              <PlusIcon /> {t("Create")}
+            </Button>
+          </div>
+        )}
       </div>
 
       <Tabs value={tab} onValueChange={setTab} className="flex-1">
         <TabsList>
           <TabsTrigger value="profiles">{t("Model profiles")}</TabsTrigger>
           <TabsTrigger value="retry">{t("Retry & backoff")}</TabsTrigger>
+          <TabsTrigger value="driver">{t("External driver")}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="profiles" className="mt-4">
@@ -1598,6 +1604,10 @@ export default function LLMPage() {
 
         <TabsContent value="retry" className="mt-4">
           <RetryPolicyPanel />
+        </TabsContent>
+
+        <TabsContent value="driver" className="mt-4">
+          <ExternalDriverPanel />
         </TabsContent>
       </Tabs>
 

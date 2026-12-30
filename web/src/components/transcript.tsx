@@ -115,8 +115,16 @@ function groupSteps(steps: Activity[], chat: boolean): Group[] {
       out.push({ type: "answer", key: s.seq, step: s });
       continue;
     }
-    if (s.kind === "tool_use") {
-      const g: Extract<Group, { type: "tool" }> = { type: "tool", key: s.seq, worker: s.worker, use: s };
+    if (s.kind === "tool_use" || s.kind === "tool") {
+      // External-driver calls used to land as kind "tool". Treat those as their
+      // own tool row so consecutive calls never collapse into one Flag message.
+      const g: Extract<Group, { type: "tool" }> = {
+        type: "tool",
+        key: s.seq,
+        worker: s.worker,
+        use: s,
+        result: s.kind === "tool" ? s : undefined,
+      };
       if (s.tool_use_id) byToolId.set(s.tool_use_id, g);
       out.push(g);
       continue;

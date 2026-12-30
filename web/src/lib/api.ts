@@ -51,6 +51,7 @@ import type {
   EvidenceBodyPreview,
   ExplorationNodePage,
   ExplorationNodeQuery,
+  ExternalDriverTask,
   Finding,
   FindingAssetTree,
   FindingDeepenResponse,
@@ -437,6 +438,7 @@ export const api = {
       active: r.active ?? "",
     })),
   task: (id: string) => get<Task>(`/tasks/${encodeURIComponent(id)}`),
+  driverOverview: () => get<{ tasks: ExternalDriverTask[] }>("/driver").then((r) => ({ tasks: arr(r.tasks) })),
   createTask: (input: {
     name?: string;
     categoryId?: number;
@@ -456,6 +458,7 @@ export const api = {
     credentials?: TaskCredentialInput[];
     targetGate?: boolean; // omitted = backend default (on for scoped tasks); false = explicit opt-out
     turbo?: boolean; // omitted = off
+    driver?: "llm" | "external"; // omitted = llm
   }) =>
     post<Task>("/tasks", {
       name: input.name ?? "",
@@ -476,6 +479,7 @@ export const api = {
       credentials: input.credentials ?? [], // test accounts declared at creation; an empty password = the agent generates and records it (#3)
       target_gate: input.targetGate, // undefined is dropped by JSON.stringify: the backend then defaults it on for scoped tasks
       turbo: input.turbo, // undefined is dropped by JSON.stringify, so an untouched form sends the same payload as before
+      driver: input.driver, // undefined is dropped by JSON.stringify: the backend then defaults to llm
     }),
   taskCategories: () => get<{ categories: TaskCategory[] }>("/task-categories").then((r) => arr(r.categories)),
   updateTask: (id: string, input: { name?: string; pinned?: boolean }) => patch<Task>(`/tasks/${id}`, input),

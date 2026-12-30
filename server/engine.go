@@ -93,9 +93,11 @@ func retryableWorkerModelError(reason harness.TerminalReason, err error) bool {
 // (docs §4.3/§4.4): on asset/exploration-graph change (debounced) it wakes the
 // planner, which reads the route, queries assets, judges goals and emits intents;
 // N concurrent work agents claim intents and execute them. There is no
-// simulation mode — an LLM provider is required. The planner/worker can be
-// (re)installed at runtime (LLM configured from the UI); the loops always run
-// but idle until an LLM is set.
+// simulation mode — an LLM provider is required unless the task driver is
+// external, in which case an outside agent claims intents and calls the same
+// guarded tools. External tasks still run the inner planner when an LLM is
+// available; workers stay outside. The planner/worker can be (re)installed at runtime (LLM
+// configured from the UI); the loops always run but idle until an LLM is set.
 type Engine struct {
 	statefulGuardOnce sync.Once
 	statefulGuard     *intercept.StatefulTargetGuard
@@ -107,8 +109,10 @@ type Engine struct {
 
 	bc *Broadcaster // live activity pub/sub (SSE)
 
-	started sync.Map // taskID -> bool, so Run is idempotent per task
-	lastAct sync.Map // taskID -> int64 unix, last planner/worker activity (heartbeat)
+	started       sync.Map // taskID -> bool, so Run is idempotent per task
+	driverRelease func(taskID string)
+	externalPlan  func(ctx context.Context, t *Task, round int, src string, triggers []agent.TriggerEvent) (bool, string, error)
+	lastAct       sync.Map // taskID -> int64 unix, last planner/worker activity (heartbeat)
 	// activityHook is called when task-owned engine work starts; the server uses
 	// it to reset the idle-paused sandbox grace timer.
 	activityHookMu sync.RWMutex
@@ -292,9 +296,24 @@ func (e *Engine) Pause(taskID string, cause error) {
 	_ = e.pause(taskID, cause)
 }
 
+// SetDriverRelease registers the callback that drops an external driver's
+// claimed intent when the task is paused.
+func (e *Engine) SetDriverRelease(fn func(taskID string)) {
+	e.driverRelease = fn
+}
+
+// SetExternalPlanner registers the outside-driver planner used on
+// driver=external tasks. Those rounds must not call an LLM provider.
+func (e *Engine) SetExternalPlanner(fn func(ctx context.Context, t *Task, round int, src string, triggers []agent.TriggerEvent) (bool, string, error)) {
+	e.externalPlan = fn
+}
+
 func (e *Engine) pause(taskID string, cause error) error {
 	e.paused.Store(taskID, true)
 	e.cancelExec(taskID, cause)
+	if e.driverRelease != nil {
+		e.driverRelease(taskID)
+	}
 	if e.sandboxMode == sandbox.ModeRequired {
 		e.killSandboxTask(taskID)
 		return nil
@@ -315,6 +334,9 @@ func (e *Engine) BeginDelete(taskID string) bool {
 	e.paused.Store(taskID, true)
 	e.deleteMu.Unlock()
 	e.cancelExec(taskID, agent.AbortTaskDeleted)
+	if e.driverRelease != nil {
+		e.driverRelease(taskID)
+	}
 	if e.sandboxMode == sandbox.ModeRequired {
 		e.killSandboxTask(taskID)
 	} else {
@@ -1224,7 +1246,11 @@ func (e *Engine) Ready() bool {
 // ReadyFor reports whether a specific task can resolve a planner/worker pair.
 // An explicit task profile chain can be runnable even when no global default
 // provider is configured, so task status must not rely on Ready alone.
+// External-driver tasks are ready without an LLM: the outside agent is the brain.
 func (e *Engine) ReadyFor(t *Task) bool {
+	if t != nil && t.ExternalDriver() {
+		return true
+	}
 	p, w := e.snapshotFor(t)
 	return p != nil && w != nil
 }
@@ -1261,6 +1287,7 @@ func (e *Engine) Run(ctx context.Context, t *Task) {
 		})
 	}
 	workers := e.m.Workers()
+	external := t.ExternalDriver()
 	e.deleteMu.RLock()
 	if e.IsDeleting(t.ID) {
 		e.deleteMu.RUnlock()
@@ -1271,7 +1298,11 @@ func (e *Engine) Run(ctx context.Context, t *Task) {
 		t.Notify() // already running — just nudge a planning round
 		return
 	}
-	rt := e.registerTaskRoutines(ctx, t.ID, 2+workers)
+	routines := 2 + workers
+	if external {
+		routines = 2 // planner + claim sweep; LLM workers stay off
+	}
+	rt := e.registerTaskRoutines(ctx, t.ID, routines)
 	e.deleteMu.RUnlock()
 	if rt == nil {
 		e.started.Delete(t.ID)
@@ -1292,11 +1323,21 @@ func (e *Engine) Run(ctx context.Context, t *Task) {
 		}
 	}
 	e.touch(t.ID)
+	if external && t.Store != nil {
+		_, _ = t.Store.AppendActivity(db.Activity{
+			Worker:  "planner",
+			Kind:    "text",
+			Summary: "External driver task started: the outside agent is the planner and the worker. LLM planner, LLM workers, goal decomposition and Sessions main-agent stay off. Cursor claims worker lanes, plans through MCP, and runs tools in the sandbox.",
+		})
+		_ = t.Store.ResetPlanningProgress(ctx)
+	}
 	runTaskRoutine(rt, func(loopCtx context.Context) { e.plannerLoop(loopCtx, t) })
 	runTaskRoutine(rt, func(loopCtx context.Context) { e.claimSweepLoop(loopCtx, t) })
-	for i := range workers {
-		name := fmt.Sprintf("work#%d", i+1)
-		runTaskRoutine(rt, func(loopCtx context.Context) { e.workerLoop(loopCtx, t, name) })
+	if !external {
+		for i := range workers {
+			name := fmt.Sprintf("work#%d", i+1)
+			runTaskRoutine(rt, func(loopCtx context.Context) { e.workerLoop(loopCtx, t, name) })
+		}
 	}
 	e.startDeadlineCoordinator(ctx, t) // task-level timeout timer (only when timeout>0; deduplicated)
 	// Kick the first planning round only when there are no active intents at all
@@ -1419,7 +1460,11 @@ func (e *Engine) plannerLoop(ctx context.Context, t *Task) {
 			}
 		}
 		planner, _ := e.snapshotFor(t)
-		if planner == nil {
+		if t.ExternalDriver() {
+			if e.externalPlan == nil {
+				return
+			}
+		} else if planner == nil {
 			return // idle until LLM configured
 		}
 		if e.IsPaused(t.ID) {
@@ -1519,8 +1564,9 @@ func (e *Engine) plannerLoop(ctx context.Context, t *Task) {
 		log.Printf("[planner] task %s planning… (trigger: %s)", t.ID, src)
 		// round marker: each Plan() is one planner round; emit a boundary so the
 		// UI can separate rounds in the transcript (kind='round').
+		round := e.nextPlannerRound(t.ID)
 		e.emitActivity(t, db.Activity{Worker: "planner", Kind: "round",
-			Summary: fmt.Sprintf("Planning round %d", e.nextPlannerRound(t.ID))})
+			Summary: fmt.Sprintf("Planning round %d", round)})
 		// what fired this round (worker done / finding; may be several — debounce
 		// coalesces a burst; empty for time/heartbeat wakes).
 		triggers := t.drainTriggers()
@@ -1533,9 +1579,15 @@ func (e *Engine) plannerLoop(ctx context.Context, t *Task) {
 		taskIDInt, _ := strconv.ParseInt(t.ID, 10, 64)
 		pctx := e.withTaskSandbox(e.budgetRoundCtx(e.plannerGateContext(ectx, t, intercept.DefaultTargetWaitBound), t.ID, ledger, false), t.ID)
 		resets := t.planResets.Load()
-		e.BeginLLMCall(t.ID)
-		met, reason, err := planner.Plan(pctx, taskIDInt, e.m.assets, t.Store, t.Goal, triggers, t.TargetGuard.Hooks(), emit)
-		e.EndLLMCall(t.ID)
+		var met bool
+		var reason string
+		if t.ExternalDriver() {
+			met, reason, err = e.externalPlan(pctx, t, round, src, triggers)
+		} else {
+			e.BeginLLMCall(t.ID)
+			met, reason, err = planner.Plan(pctx, taskIDInt, e.m.assets, t.Store, t.Goal, triggers, t.TargetGuard.Hooks(), emit)
+			e.EndLLMCall(t.ID)
+		}
 		lastRoundEnd = time.Now()
 		// A Resume during this round cleared the recovery state, and the
 		// round's failure may have written it back afterwards. The operator's
@@ -1716,6 +1768,9 @@ func startClaimHeartbeat(store *db.ExplorationStore, interval time.Duration, lab
 }
 
 func (e *Engine) workerLoop(ctx context.Context, t *Task, name string) {
+	if t != nil && t.ExternalDriver() {
+		return
+	}
 	for {
 		select {
 		case <-ctx.Done():
@@ -2258,6 +2313,9 @@ func (e *Engine) checkpointExhausted(t *Task, worker *agent.Worker, name string,
 // task pause/delete/shutdown still stops it). Returns an error if the run could not
 // be started; the intent is left untouched in that case.
 func (e *Engine) runDetachedIntent(ctx context.Context, t *Task, intentID int64, requestID, message, agentMessage string) error {
+	if t != nil && t.ExternalDriver() {
+		return fmt.Errorf("external-driver tasks do not run LLM workers")
+	}
 	if !e.beginTaskOperation(t.ID) {
 		return fmt.Errorf("task is not accepting work")
 	}

@@ -83,6 +83,16 @@ type Server struct {
 
 	setupMu    sync.Mutex
 	setupToken string // one-time token POST /api/auth/init requires; empty when none is active
+	// driverSessions holds the claimed intents an external driver currently
+	// owns, keyed by task id. Each task may hold up to Workers() lanes.
+	driverSessions sync.Map
+	// driverEvents holds pending push events for an external-driver task
+	// (write-back required, intent finished, frontier ready).
+	driverEvents sync.Map
+	// externalChat holds the main-agent turn waiting for an outside driver reply.
+	externalChat sync.Map
+	// externalPlanner holds the planning round waiting for the outside driver.
+	externalPlanner sync.Map
 	// pwdVersion is auth.password_version, a counter. Zero means no password
 	// change is stored yet, and any valid token is accepted. pwdState is
 	// pwdUnreadable when that counter could not be read; every session is
@@ -263,6 +273,8 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 		taskAgents:     map[string]*taskAgentBundle{}, archiveWake: make(chan struct{}, 1),
 		loginLimit: newLoginLimiter(time.Now), pwdLimit: newLoginLimiter(time.Now)}
 	s.engine.SetActivityHook(func(taskID string) { s.clearPausedSandboxSeen(taskID) })
+	s.engine.SetDriverRelease(s.releaseExternalDriver)
+	s.engine.SetExternalPlanner(s.waitExternalPlanner)
 	if m != nil && m.stagnation != nil {
 		m.stagnation.setUnreachableHandler(func(ev traffic.TargetHealthEvent) {
 			s.pauseTaskForTargetHealth(ev)
@@ -297,6 +309,9 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 	// that router through Agent bindings and then the global provider, so adding a
 	// first chain to a running task takes effect on its very next LLM call.
 	s.engine.SetAuthoritativeAgentResolver(func(t *Task) (*agent.Planner, *agent.Worker) {
+		if t != nil && t.ExternalDriver() {
+			return nil, nil
+		}
 		if !s.taskRuntimeAvailable(t, "planner", "worker") {
 			return nil, nil
 		}
@@ -1129,6 +1144,17 @@ func (s *Server) apiRoutes() *apiMux {
 	s.handle(mux, "PATCH /api/task-templates/{id}", perm.Authenticated, s.pgUpdateTaskTemplate)
 	s.handle(mux, "DELETE /api/task-templates/{id}", perm.Authenticated, s.pgDeleteTaskTemplate)
 	s.handle(mux, "GET /api/tasks/{id}", perm.Authenticated, s.getTask)
+	s.handle(mux, "GET /api/driver", perm.Authenticated, s.driverOverview)
+	s.handle(mux, "GET /api/driver/catalog", perm.Authenticated, s.driverCatalog)
+	s.handle(mux, "GET /api/tasks/{id}/driver", perm.Authenticated, s.driverStatus)
+	s.handle(mux, "GET /api/tasks/{id}/driver/tools", perm.Authenticated, s.driverTools)
+	s.handle(mux, "POST /api/tasks/{id}/driver/claim", perm.Authenticated, s.driverClaim)
+	s.handle(mux, "POST /api/tasks/{id}/driver/call", perm.Authenticated, s.driverCall)
+	s.handle(mux, "POST /api/tasks/{id}/driver/finish", perm.Authenticated, s.driverFinish)
+	s.handle(mux, "GET /api/tasks/{id}/driver/chat", perm.Authenticated, s.driverChatPoll)
+	s.handle(mux, "POST /api/tasks/{id}/driver/chat", perm.Authenticated, s.driverChatReply)
+	s.handle(mux, "POST /api/tasks/{id}/driver/planner", perm.Authenticated, s.driverPlannerDone)
+	s.handle(mux, "GET /api/tasks/{id}/driver/events", perm.Authenticated, s.driverEventsPoll)
 	s.handle(mux, "GET /api/tasks/{id}/outcome", perm.Authenticated, s.taskOutcome)
 	s.handle(mux, "GET /api/tasks/{id}/egress", perm.Authenticated, s.taskEgress)
 	s.handle(mux, "GET /api/tasks/{id}/jepa", perm.Authenticated, s.taskJepa)
@@ -1585,7 +1611,7 @@ func (s *Server) stats(w http.ResponseWriter, r *http.Request) {
 		engineMode = "paused"
 	case stalled:
 		engineMode = "stalled"
-	case running && activeCalls > 0:
+	case running && (activeCalls > 0 || inFlight > 0 || (t.ExternalDriver() && (s.driverClaimedID(t.ID) || s.taskMainChatBusy(t.ID)))):
 		engineMode = "exploring"
 	}
 	out["engine_mode"] = engineMode
@@ -2271,6 +2297,7 @@ type createTaskReq struct {
 	TaskMode             string   `json:"task_mode,omitempty"`         // "goal" (default) or "coverage" (Active-SLAM frontier mode)
 	CoverageProfile      string   `json:"coverage_profile,omitempty"`  // built-in profile: web_api, auth_access, recon_surface
 	CoverageRiskClasses  []string `json:"coverage_risk_classes,omitempty"`
+	Driver               string   `json:"driver,omitempty"` // llm (default) or external; external turns LLM agents off and is driven through MCP
 	// InterceptRules: task-level asset interception/allow rules (entered at creation, stored in task_intercept_rules, never the global table).
 	InterceptRules []taskInterceptRuleReq `json:"intercept_rules,omitempty"`
 	// Credentials: test accounts declared at creation (#3). An empty password means
@@ -2382,6 +2409,7 @@ func (s *Server) createTask(w http.ResponseWriter, r *http.Request) {
 		TargetGate:          req.TargetGate,
 		Turbo:               req.Turbo == nil || *req.Turbo,
 		TurboChangedBy:      s.approver(r), TurboClientIP: clientIP(r, s.trustedProxies),
+		Driver: req.Driver,
 	}, finalizeTask)
 	if err != nil {
 		if errors.Is(err, db.ErrTaskCategoryInvalid) || errors.Is(err, db.ErrTaskCategoryNotFound) {
@@ -2392,7 +2420,7 @@ func (s *Server) createTask(w http.ResponseWriter, r *http.Request) {
 			writeErr(w, 400, "linked company not found or invalid")
 			return
 		}
-		if errors.Is(err, db.ErrTaskCredentialInvalid) || errors.Is(err, db.ErrTaskModeInvalid) || errors.Is(err, db.ErrCoverageProfileInvalid) {
+		if errors.Is(err, db.ErrTaskCredentialInvalid) || errors.Is(err, db.ErrTaskModeInvalid) || errors.Is(err, db.ErrCoverageProfileInvalid) || errors.Is(err, db.ErrTaskDriverInvalid) {
 			writeErr(w, 400, err.Error())
 			return
 		}
@@ -5449,8 +5477,8 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 409, err.Error())
 		return
 	}
-	if mode == "llm" {
-		writeJSON(w, 202, map[string]any{"status": "accepted", "mode": "llm"})
+	if mode == "llm" || mode == "external" {
+		writeJSON(w, 202, map[string]any{"status": "accepted", "mode": mode})
 		return
 	}
 	writeJSON(w, 200, map[string]any{"reply": reply, "mode": "rule"})
@@ -5536,6 +5564,14 @@ func (s *Server) startTaskChat(t *Task, turn taskChatTurn) (mode, reply string, 
 	humanTurn := userActivityWithAttachments("mainagent", turn.Message, turn.Attachments)
 	humanTurn.MainSeg = segPtr
 	s.engine.emitActivity(t, humanTurn)
+	if t.ExternalDriver() {
+		s.storeExternalChatTurn(t.ID, mainSeg, turn.Message, cancel)
+		s.engine.emitActivity(t, db.Activity{
+			Worker: "mainagent", Kind: "thinking", Summary: "Waiting for external driver…", MainSeg: segPtr,
+		})
+		t.Notify()
+		return "external", "", nil
+	}
 	var ma *agent.MainAgent
 	if s.taskRuntimeAvailable(t, "mainagent") {
 		ma = s.agentsForTask(t).main
@@ -5609,7 +5645,10 @@ func (s *Server) cancelTaskChat(taskID string, cause error) bool {
 }
 
 func (s *Server) finishTaskChat(taskID string, cancel context.CancelCauseFunc) {
-	cancel(agent.AbortChatTurnFinished)
+	if cancel != nil {
+		cancel(agent.AbortChatTurnFinished)
+	}
+	s.clearExternalChat(taskID)
 	s.chatMu.Lock()
 	delete(s.chatBusy, taskID)
 	delete(s.chatCancel, taskID)

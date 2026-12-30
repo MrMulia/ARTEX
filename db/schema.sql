@@ -587,6 +587,15 @@ ALTER TABLE tasks ADD COLUMN IF NOT EXISTS target_gate_opt_out BOOLEAN NOT NULL 
 -- turbo. false (default) = every request waits for an operator. Also added by migration 0031.
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS turbo BOOLEAN NOT NULL DEFAULT false;
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS llm_rotate BOOLEAN NOT NULL DEFAULT false;
+-- Who drives the planner/worker loop: llm (default) or external. Also added by
+-- migration 0050.
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS driver TEXT NOT NULL DEFAULT 'llm';
+DO $$
+BEGIN
+    ALTER TABLE tasks ADD CONSTRAINT tasks_driver_valid CHECK (driver IN ('llm', 'external'));
+EXCEPTION
+    WHEN duplicate_object THEN NULL;
+END $$;
 -- Concurrency-limit hold state; backfills old databases. true=queued due to the concurrency limit, auto-starts when a slot frees up.
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS queued BOOLEAN NOT NULL DEFAULT false;
 -- Asset coverage feature switch; backfills old databases. true (default)=compute/show test coverage, auto-accumulate test scope,

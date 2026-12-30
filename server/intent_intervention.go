@@ -41,6 +41,10 @@ func (s *Server) sendWorkerMessage(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusNotFound, "task not found")
 		return
 	}
+	if t.ExternalDriver() {
+		writeErr(w, http.StatusConflict, "external-driver tasks do not run LLM workers")
+		return
+	}
 	iid, err := strconv.ParseInt(r.PathValue("iid"), 10, 64)
 	if err != nil || iid <= 0 {
 		writeErr(w, http.StatusBadRequest, "bad intent id")

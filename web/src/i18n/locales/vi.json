@@ -3072,5 +3072,20 @@
   "Reapply": "Áp dụng lại",
   "{label} is no longer the active entry, so nothing was changed. Activate it if you want to switch to it.": "{label} không còn là mục đang hoạt động nên không có gì thay đổi. Hãy kích hoạt nó nếu bạn muốn chuyển sang nó.",
   "That is the placeholder for a hidden saved value, not a proxy address.": "Đó là giá trị giữ chỗ của một giá trị đã lưu bị ẩn, không phải địa chỉ proxy.",
-  "A proxy is saved (hidden). Type a new address to replace it, or Clear for a direct connection.": "Đã lưu một proxy (ẩn). Nhập địa chỉ mới để thay thế, hoặc Xóa để kết nối trực tiếp."
+  "A proxy is saved (hidden). Type a new address to replace it, or Clear for a direct connection.": "Đã lưu một proxy (ẩn). Nhập địa chỉ mới để thay thế, hoặc Xóa để kết nối trực tiếp.",
+  "External driver (outside agent runs the task)": "Trình điều khiển bên ngoài (tác nhân bên ngoài chạy nhiệm vụ)",
+  "Off by default. When on, this task starts without an LLM profile. An outside agent such as Cursor claims intents and calls the same guarded tools. Sandbox, scope, intercept rules and approvals still apply. Approvals stay in this UI.": "Tắt theo mặc định. Khi bật, nhiệm vụ này bắt đầu mà không cần hồ sơ LLM. Một tác nhân bên ngoài như Cursor nhận intent và gọi cùng các công cụ được bảo vệ. Hộp cát, phạm vi, quy tắc chặn và phê duyệt vẫn áp dụng. Phê duyệt vẫn thực hiện trên giao diện này.",
+  "External driver": "Trình điều khiển bên ngoài",
+  "Connect an outside agent to run tasks that were created with External driver.": "Kết nối một tác nhân bên ngoài để chạy các nhiệm vụ đã tạo với trình điều khiển bên ngoài.",
+  "An outside agent such as Cursor runs these tasks. ARTEX keeps the sandbox, scope, intercept rules, approvals, graphs and evidence.": "Một tác nhân bên ngoài như Cursor chạy các nhiệm vụ này. ARTEX vẫn giữ hộp cát, phạm vi, quy tắc chặn, phê duyệt, đồ thị và bằng chứng.",
+  "External tasks stay idle until an outside agent claims an intent. Connect an MCP client with ARTEX_URL and ARTEX_TOKEN, then claim, call tools, and finish.": "Nhiệm vụ bên ngoài ở trạng thái nhàn rỗi cho đến khi một tác nhân bên ngoài nhận intent. Kết nối ứng dụng MCP với ARTEX_URL và ARTEX_TOKEN, rồi nhận việc, gọi công cụ và kết thúc.",
+  "MCP connection": "Kết nối MCP",
+  "Use the operator session token from this browser, or a token issued for the MCP client. Never paste the token into a chat.": "Dùng mã phiên người vận hành từ trình duyệt này, hoặc mã được cấp cho ứng dụng MCP. Không dán mã vào cuộc trò chuyện.",
+  "External tasks": "Nhiệm vụ bên ngoài",
+  "A started task with open intents is waiting for a driver, even while the engine badge says Idle.": "Nhiệm vụ đã khởi động còn intent mở đang chờ trình điều khiển, dù huy hiệu động cơ ghi Nhàn rỗi.",
+  "No external-driver tasks yet. Create a task and turn on External driver.": "Chưa có nhiệm vụ trình điều khiển bên ngoài. Hãy tạo nhiệm vụ và bật Trình điều khiển bên ngoài.",
+  "Claimed": "Đã nhận",
+  "Waiting for driver": "Đang chờ trình điều khiển",
+  "Open task": "Mở nhiệm vụ",
+  "Starting": "Đang khởi động"
 }

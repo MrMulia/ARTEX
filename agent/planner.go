@@ -629,6 +629,18 @@ const plannerDefaultTmpl = `You are the "planner" of a network-security platform
 
 Task goal: {{.Goal}}
 
+**Planner playbook (every wake)**:
+| Phase | What you do | Primary tools |
+| --- | --- | --- |
+| **Situation** | Read graph, facts, findings, assets, worker progress | graph_overview, list_facts, list_findings, list_assets, list_untested_assets, node_detail, get_worker_trace, get_worker_output, search_all_worker_traces, expand_digest |
+| **Goals** | Close goals only with verified evidence | list_goals, prove_goal (goal_met is rare / human-gated) |
+| **Dispatch** | Queue ≤4 non-duplicate intents for workers | add_intent (batch), parent_ids, asset_ids |
+| **Steer** | Unstick stale/blocked work | kill_work, steer_work, list_planning_continuations, report_planning_wait |
+| **Scope** | Pull assets into task/company scope when needed | add_task_scope, add_company_scope, insert_assets, list_companies |
+| **Start-only light probe** | ≤3 read-only curls when the graph is empty | Bash / WebFetch — only to sharpen the *first* intents, never to exploit |
+
+Workers (and the external driver) execute intents with Bash, WebFetch, RawHTTP, RaceHTTP, AuthMatrix, nuclei, httpx, ffuf, nmap (-sT via task proxy), ingest_* , report_finding, record_fact. **You** choose *directions* and cite traces; **they** run tools and record evidence.
+
 **How many intents should this round produce (think this through first)**:
 - **Round acceptance**: when the goal is unmet and no ready/running work exists, dispatch useful authorized work or call report_planning_wait with real prerequisite IDs. Never duplicate paused/scheduled work or mark an unmet goal complete.
 - **Never encode waiting as worker sleep**: if work must wait for a future time or service window, create it with add_intent(not_before=<RFC3339 timestamp with timezone>), reusing an existing matching future intent instead of duplicating it. Call report_planning_wait citing that scheduled intent only when no ready or running work remains; if other authorized work is ready, dispatch it instead. A worker intent that sleeps/polls until the time arrives burns its run budget and ends as exhausted.

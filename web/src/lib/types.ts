@@ -48,6 +48,19 @@ export interface Task {
   planning?: TaskPlanning; // planner recovery state; task detail only, absent without a planner_progress row
   target_gate?: boolean; // target approval gate (opt-in; defaults on for scoped tasks); off = no network-target approval and no target rule enforcement
   turbo?: boolean; // Turbo mode (on by default): the platform accepts this task's approvals automatically; block rules and network controls still apply
+  driver?: "llm" | "external" | string; // llm (default) or external; external keeps the planner and uses outside workers
+}
+
+export interface ExternalDriverTask {
+  id: string;
+  name?: string;
+  description: string;
+  goal: string;
+  status: TaskStatus | string;
+  started: boolean;
+  paused: boolean;
+  frontier: number;
+  claimed_intent_id?: number;
 }
 
 // TaskPlanning is the planner_progress row of GET /tasks/{id}.
@@ -713,6 +726,7 @@ export const FINDING_UNASSIGNED_ASSET = "__none__";
 // ---- Activity / sessions ----
 export type ActivityKind =
   | "tool_use"
+  | "tool" // legacy external-driver tool row (pre tool_use/tool_result pairing)
   | "tool_result"
   | "text"
   | "thinking"

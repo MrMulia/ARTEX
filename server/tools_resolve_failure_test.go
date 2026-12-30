@@ -103,3 +103,25 @@ func TestToolResolveCatalogFailureReturnsEmptyList(t *testing.T) {
 		t.Error("worker fallback changed planner tools")
 	}
 }
+
+func TestToolResolveExternalDriverPlannerBindings(t *testing.T) {
+	pg := openToolsPG(t)
+	pg.SetMaxOpenConns(1)
+	if _, err := pg.Exec("CREATE TEMP TABLE tools (LIKE tools INCLUDING ALL)"); err != nil {
+		t.Fatal(err)
+	}
+	wireTestToolCatalog(t, pg)
+	tsx := agent.NewToolSet(nil, "external")
+	base := append(append([]actool.CoreTool{}, tsx.WorkerTools()...), tsx.PlannerTools()...)
+	if err := pg.SeedTool("add_intent", "planner add intent", nil, []byte(`["planner"]`)); err != nil {
+		t.Fatal(err)
+	}
+	resolve := agent.ToolResolve()
+	ctx := t.Context()
+	if names(resolve(ctx, "worker", base))["add_intent"] != nil {
+		t.Fatal("worker resolve must not surface planner-only add_intent")
+	}
+	if names(resolve(ctx, agent.ExternalDriverAgentKey, base))["add_intent"] == nil {
+		t.Fatal("external driver must keep planner-bound add_intent")
+	}
+}

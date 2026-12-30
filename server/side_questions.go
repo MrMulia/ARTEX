@@ -246,6 +246,10 @@ func (s *Server) sideParent(w http.ResponseWriter, r *http.Request, kind string)
 		writeErr(w, 409, "task is archived or being deleted")
 		return p, false
 	}
+	if t.ExternalDriver() {
+		writeErr(w, 409, "external-driver tasks do not run LLM side questions")
+		return p, false
+	}
 	p.TaskID, p.ExplorationID = id, t.ExpID
 	if kind == "worker" {
 		iid, err := strconv.ParseInt(r.PathValue("iid"), 10, 64)

@@ -1669,6 +1669,7 @@ function TaskInterceptRulesCard({ taskId }: { taskId: string }) {
   const [turbo, setTurbo] = React.useState<boolean | null | undefined>(undefined);
   const [turboBusy, setTurboBusy] = React.useState(false);
   const [turboErr, setTurboErr] = React.useState("");
+  const [driver, setDriver] = React.useState<string | undefined>(undefined);
   // Switching between two task details keeps this card mounted, so a response can arrive after the
   // operator moved to another task. Two things guard every state write: taskIdRef names the task the
   // card shows now (a write started for the previous task returns early), and the request counters drop
@@ -1703,6 +1704,7 @@ function TaskInterceptRulesCard({ taskId }: { taskId: string }) {
       // A backend that omits the field reads as unknown, never as "off".
       setTargetGate(typeof task.target_gate === "boolean" ? task.target_gate : undefined);
       if (turboRequestRef.current === turboRequest) setTurbo(typeof task.turbo === "boolean" ? task.turbo : null);
+      setDriver(typeof task.driver === "string" ? task.driver : undefined);
       setTaskFinished(task.status === "done" || task.status === "failed" || task.status === "timeout");
     } catch (e) {
       if (taskIdRef.current !== taskId || gateRequestRef.current !== request) return;
@@ -1722,6 +1724,7 @@ function TaskInterceptRulesCard({ taskId }: { taskId: string }) {
     setTurbo(undefined);
     setTurboErr("");
     setTurboBusy(false);
+    setDriver(undefined);
     void load();
     void loadGate();
   }, [load, loadGate]);
@@ -1862,6 +1865,7 @@ function TaskInterceptRulesCard({ taskId }: { taskId: string }) {
               {t("Turbo on")}
             </Badge>
           )}
+          {driver === "external" && <Badge variant="outline">{t("External driver")}</Badge>}
           <span
             id={`task-target-gate-note-${taskId}`}
             className={`text-xs ${

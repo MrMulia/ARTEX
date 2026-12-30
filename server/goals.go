@@ -32,7 +32,7 @@ func (s *Server) launchTask(t *Task, seedText string, seedFirstIntent bool) {
 	}
 	s.seed(t, seedText)
 	s.fingerprintTaskAsync(t, seedText)
-	if seedFirstIntent {
+	if seedFirstIntent || t.ExternalDriver() {
 		s.seedFirstIntent(t)
 	}
 	s.engine.decInflight(t.ID)
@@ -46,8 +46,12 @@ func (s *Server) startTaskEngine(t *Task) {
 	if ctx.Err() != nil || s.engine.IsDeleting(t.ID) {
 		return
 	}
+	roundSummary := "round 0 goal decomposition"
+	if t.ExternalDriver() {
+		roundSummary = "round 0 goal seed (external driver, no LLM)"
+	}
 	s.engine.emitActivity(t, db.Activity{Worker: "planner", Kind: "round",
-		Summary: "round 0 goal decomposition"})
+		Summary: roundSummary})
 	goals, err := s.createGoals(ctx, t, func(r db.Activity) {
 		s.engine.emitActivity(t, r)
 	})
@@ -455,6 +459,9 @@ func (s *Server) createGoals(ctx context.Context, t *Task, emit func(db.Activity
 	if strings.TrimSpace(t.Goal) == "" {
 		return nil, fmt.Errorf("task %s has empty goal", t.ID)
 	}
+	if t.ExternalDriver() {
+		return s.seedRawGoal(t, "external driver task, seeding raw goal without LLM decomposition")
+	}
 	// Use the SAME LLM the task runs on (its pinned profile, else the active profile),
 	// NOT agent.FromEnv() — the LLM is configured via the UI (DB profile), not env vars.
 	var as *db.AssetStore
@@ -472,17 +479,7 @@ func (s *Server) createGoals(ctx context.Context, t *Task, emit func(db.Activity
 			// so the task gets a single raw goal node linked to its origin fact and
 			// stays alive until an LLM is configured. Structured contract failures
 			// from an actual model remain strict and fail the task.
-			g := strings.TrimSpace(t.Goal)
-			log.Printf("[goals] task %s: no LLM provider configured, seeding raw goal as a single goal", t.ID)
-			origin, _ := t.Store.OriginFactID()
-			id, addErr := t.Store.AddNode(db.KindGoal, map[string]any{"text": g}, 0, "open", "system", nil)
-			if addErr != nil {
-				return nil, fmt.Errorf("seed raw goal: %w", addErr)
-			}
-			if origin > 0 && id > 0 {
-				_ = t.Store.Link(origin, db.RelSpawns, id) // goal descends from the task root (origin fact)
-			}
-			return []goalSpec{{Text: g}}, nil
+			return s.seedRawGoal(t, "no LLM provider configured, seeding raw goal as a single goal")
 		}
 		return nil, err
 	}
@@ -496,4 +493,18 @@ func (s *Server) createGoals(ctx context.Context, t *Task, emit func(db.Activity
 		return nil, fmt.Errorf("goal decomposition produced no valid goals")
 	}
 	return specs, nil
+}
+
+func (s *Server) seedRawGoal(t *Task, reason string) ([]goalSpec, error) {
+	g := strings.TrimSpace(t.Goal)
+	log.Printf("[goals] task %s: %s", t.ID, reason)
+	origin, _ := t.Store.OriginFactID()
+	id, addErr := t.Store.AddNode(db.KindGoal, map[string]any{"text": g}, 0, "open", "system", nil)
+	if addErr != nil {
+		return nil, fmt.Errorf("seed raw goal: %w", addErr)
+	}
+	if origin > 0 && id > 0 {
+		_ = t.Store.Link(origin, db.RelSpawns, id) // goal descends from the task root (origin fact)
+	}
+	return []goalSpec{{Text: g}}, nil
 }
