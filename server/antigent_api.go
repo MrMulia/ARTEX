@@ -41,6 +41,10 @@ func (s *Server) registerAntigentRoutes(mux *apiMux) {
 	s.handle(mux, "POST /api/ontology/propose", perm.Authenticated, s.ontologyPropose)
 	s.handle(mux, "GET /api/ontology/proposals", perm.Authenticated, s.ontologyProposals)
 	s.handle(mux, "POST /api/ontology/proposals/{id}", perm.Authenticated, s.ontologyDecide)
+	s.handle(mux, "GET /api/home", perm.Authenticated, s.homeOverview)
+	s.handle(mux, "GET /api/tank", perm.Authenticated, s.tankOverview)
+	s.handle(mux, "GET /api/tank/plan", perm.Authenticated, s.tankPlan)
+	s.handle(mux, "POST /api/tank/report", perm.Public, s.tankReport) // signed, see tankReport
 	s.handle(mux, "GET /api/mirror", perm.Authenticated, s.mirrorOverview)
 	s.handle(mux, "POST /api/mirror/review", perm.Authenticated, s.mirrorReview)
 }
