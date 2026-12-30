@@ -25,7 +25,7 @@ go build -trimpath -o artex-mcp-server ./cmd/artex-mcp-server
 ## Available Tools
 
 - Read-only: `artex_health`, `artex_list_companies`, `artex_list_tasks` (optional `company_id` filter), `artex_get_task`, `artex_list_findings`, `artex_get_task_coverage`, `artex_get_task_frontier`, `artex_get_task_egress`, `artex_get_task_report`, `artex_list_finding_retests`, `artex_list_active_retests`, `artex_driver_status`, `artex_driver_tools`
-- Operator actions: `artex_create_task` (supports optional `company_ids`, `turbo` defaulting to `turbo: false`, and `driver`), `artex_start_finding_retest`, `artex_set_finding_status`, `artex_driver_claim`, `artex_driver_call`, `artex_driver_finish`, `artex_driver_chat_poll`, `artex_driver_chat_reply`, `artex_driver_planner_done`
+- Operator actions: `artex_create_task` (supports optional `company_ids`, `turbo` defaulting to `turbo: false`, and `driver`), `artex_start_finding_retest`, `artex_set_finding_status`, `artex_driver_claim`, `artex_driver_call`, `artex_driver_finish`, `artex_driver_chat_poll`, `artex_driver_chat_reply`, `artex_driver_planner_done`, `artex_driver_proposal`
 
 ### Finding Retests (`artex_list_finding_retests`, `artex_list_active_retests`)
 

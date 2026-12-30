@@ -9,7 +9,7 @@ test("defaults to goal mode with web_api profile, coverage enabled, turbo enable
   assert.equal(initialCreateTaskSheetState.form.coverageProfile, "web_api");
   assert.equal(initialCreateTaskSheetState.form.coverageEnabled, true);
   assert.equal(initialCreateTaskSheetState.form.turbo, true);
-  assert.equal(initialCreateTaskSheetState.form.externalDriver, false);
+  assert.equal(initialCreateTaskSheetState.form.driver, "llm");
 });
 
 test("switching to coverage mode forces coverageEnabled on; disabling coverage resets mode to goal", () => {
@@ -40,12 +40,12 @@ test("ctf mode switches coverage off, keeps it switchable, and leaving it restor
   assert.equal(goal.form.coverageEnabled, true);
 });
 
-test("taskCreated resets taskMode, coverageProfile, turbo, and externalDriver to defaults", () => {
+test("taskCreated resets taskMode, coverageProfile, turbo, and driver to defaults", () => {
   const draft = reduce([
     { type: "openChanged", open: true },
     {
       type: "formFieldChanged",
-      patch: { taskMode: "coverage", coverageProfile: "recon_surface", turbo: false, externalDriver: true },
+      patch: { taskMode: "coverage", coverageProfile: "recon_surface", turbo: false, driver: "hybrid" },
     },
   ]);
   const s = reduce([{ type: "taskCreated", submitted: draft.form }], draft);
@@ -53,7 +53,7 @@ test("taskCreated resets taskMode, coverageProfile, turbo, and externalDriver to
   assert.equal(s.form.taskMode, "goal");
   assert.equal(s.form.coverageProfile, "web_api");
   assert.equal(s.form.turbo, true);
-  assert.equal(s.form.externalDriver, false);
+  assert.equal(s.form.driver, "llm");
 });
 
 test("android_apk coverage profile can be selected and resets on taskCreated", () => {

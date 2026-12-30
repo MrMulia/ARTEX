@@ -30,6 +30,12 @@ func TestDomainToolsDeclareNoTarget(t *testing.T) {
 			}
 			continue
 		}
+		if seed.Key == "recon_pipeline" {
+			if targets := intercept.ExtractTargets(seed.Key, []byte(`{"url":"https://app.example.com:8443/"}`)); len(targets) == 0 {
+				t.Errorf("%s: the gate reads no target from its url", seed.Key)
+			}
+			continue
+		}
 		if targets := intercept.ExtractTargets(seed.Key, input); len(targets) != 0 {
 			t.Errorf("%s: the gate reads targets %+v from a domain tool", seed.Key, targets)
 		}

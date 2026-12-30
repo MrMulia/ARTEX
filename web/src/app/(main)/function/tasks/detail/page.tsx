@@ -270,7 +270,7 @@ function TaskDetailInner() {
   const id = searchParams.get("id") ?? "";
   const [state, dispatch] = React.useReducer(taskDetailReducer, initialTaskDetailState);
   const { task, paused, loaded } = state.detail;
-  const visibleTabs = TABS.filter((tabItem) => !(task?.driver === "external" && tabItem.value === "dreamer"));
+  const visibleTabs = TABS;
   const [tab, setTab] = useQueryState(
     "tab",
     "sessions",
@@ -578,7 +578,12 @@ function TaskDetailInner() {
       {/* Tab content */}
       <div className="flex-1 p-4 lg:p-6">
         <TabsContent value="sessions" className="mt-0">
-          <SessionsTab taskId={id} taskPaused={task?.status === "paused"} pendingIntercepts={pendingSummary.agents} externalDriver={task?.driver === "external"} />
+          <SessionsTab
+            taskId={id}
+            taskPaused={task?.status === "paused"}
+            pendingIntercepts={pendingSummary.agents}
+            externalDriver={task?.driver === "external" || task?.driver === "hybrid_planner"}
+          />
         </TabsContent>
         <TabsContent value="overview" className="mt-0">
           <OverviewTab taskId={id} />

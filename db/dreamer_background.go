@@ -59,6 +59,9 @@ type DreamerClaim struct {
 	// LockPublication, when set, guards COMMIT against local settlement.
 	// It must not block. A nil unlock function vetoes publication.
 	LockPublication func() func() `json:"-"`
+	// HoldWritebacks records the batch without promoting candidates into the
+	// graph. Used when an outside planner must accept or reject each lead.
+	HoldWritebacks bool `json:"-"`
 }
 
 const dreamerProfileID = `COALESCE(t.active_llm_profile_id,t.llm_profile_id,(SELECT id FROM llm_profiles WHERE is_default LIMIT 1))`
@@ -424,7 +427,7 @@ ON CONFLICT(task_id,input_hash) DO NOTHING`, c.TaskID, hash, string(payload))
 			return result, err
 		}
 		inserted = n == 1
-		if inserted && len(writebacks) > 0 {
+		if inserted && len(writebacks) > 0 && !c.HoldWritebacks {
 			// Keep the audit trail on the immutable batch in proposal order.
 			// Never infer the source of a record by matching free text.
 			ids := make([]int64, len(writebacks))

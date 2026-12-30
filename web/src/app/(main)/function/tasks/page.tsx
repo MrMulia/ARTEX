@@ -3485,7 +3485,7 @@ function CreateTaskSheet({
     interceptRules,
     targetGateMode,
     turbo,
-    externalDriver,
+    driver,
     credentials,
   } = form;
   const { profiles, companies, workerMemoryProfiles } = state.options;
@@ -3595,7 +3595,7 @@ function CreateTaskSheet({
         coverageProfile: taskMode === "coverage" ? coverageProfile : undefined,
         targetGate: targetGateMode === "auto" ? undefined : targetGateMode === "on",
         turbo, // always sent explicitly because the server defaults omitted turbo to true
-        driver: externalDriver ? "external" : "llm",
+        driver,
         interceptRules: interceptRules
           .map((r) => ({ ...r, pattern: r.pattern.trim() }))
           .filter((r) => r.pattern !== ""),
@@ -3799,39 +3799,51 @@ function CreateTaskSheet({
               </FieldDescription>
             </Field>
             <Field>
-              <div className="flex items-center gap-2">
-                <Switch
-                  id="task-external-driver"
-                  aria-describedby="task-external-driver-note"
-                  checked={externalDriver}
-                  onCheckedChange={(checked) =>
-                    dispatch({ type: "formFieldChanged", patch: { externalDriver: checked } })
-                  }
-                />
-                <Label htmlFor="task-external-driver">{t("External driver (outside agent chats in Sessions)")}</Label>
-              </div>
-              <FieldDescription id="task-external-driver-note">
+              <FieldLabel htmlFor="task-driver">{t("Driver")}</FieldLabel>
+              <NativeSelect
+                id="task-driver"
+                aria-describedby="task-driver-note"
+                value={driver}
+                onChange={(event) =>
+                  dispatch({
+                    type: "formFieldChanged",
+                    patch: { driver: event.target.value as "llm" | "external" | "hybrid" | "hybrid_planner" },
+                  })
+                }
+              >
+                <NativeSelectOption value="llm">{t("Inner LLM planner and workers")}</NativeSelectOption>
+                <NativeSelectOption value="external">
+                  {t("External driver (outside agent chats in Sessions)")}
+                </NativeSelectOption>
+                <NativeSelectOption value="hybrid">{t("Hybrid: LLM planner, outside workers")}</NativeSelectOption>
+                <NativeSelectOption value="hybrid_planner">
+                  {t("Hybrid: outside planner, LLM workers")}
+                </NativeSelectOption>
+              </NativeSelect>
+              <FieldDescription id="task-driver-note">
                 {t(
-                  "Off by default. When on, Cursor or another outside agent is the planner and the worker. ARTEX does not call an LLM. The outside agent answers Sessions chat, runs planning rounds, claims worker lanes, and runs tools through MCP. Sandbox, scope, intercept rules and approvals still apply. Approvals stay in this UI.",
+                  "Inner LLM is the default. External uses an outside agent as planner and worker and does not call an LLM. Hybrid keeps the inner planner and lets an outside agent claim worker lanes. Hybrid planner waits for an outside planner while inner workers execute. Sandbox, scope, intercept rules and approvals still apply.",
                 )}
               </FieldDescription>
             </Field>
-            {!externalDriver && (
-            <Field>
-              <FieldLabel htmlFor="llm-profiles">{t("LLM config chain")}</FieldLabel>
-              <TaskLLMProfileChain
-                profiles={profiles}
-                value={llmProfileIDs}
-                rotate={llmRotate}
-                onRotateChange={(rotate) => dispatch({ type: "formFieldChanged", patch: { llmRotate: rotate } })}
-                onValueChange={(ids) => dispatch({ type: "formFieldChanged", patch: { llmProfileIDs: ids } })}
-                inputId="llm-profiles"
-                portalContainer={sheetContentRef}
-              />
-              <FieldDescription>
-                {t("Reorder profiles to choose worker rotation order or failover priority. Saving the chain resets exhausted profiles.")}
-              </FieldDescription>
-            </Field>
+            {driver !== "external" && (
+              <Field>
+                <FieldLabel htmlFor="llm-profiles">{t("LLM config chain")}</FieldLabel>
+                <TaskLLMProfileChain
+                  profiles={profiles}
+                  value={llmProfileIDs}
+                  rotate={llmRotate}
+                  onRotateChange={(rotate) => dispatch({ type: "formFieldChanged", patch: { llmRotate: rotate } })}
+                  onValueChange={(ids) => dispatch({ type: "formFieldChanged", patch: { llmProfileIDs: ids } })}
+                  inputId="llm-profiles"
+                  portalContainer={sheetContentRef}
+                />
+                <FieldDescription>
+                  {t(
+                    "Reorder profiles to choose worker rotation order or failover priority. Saving the chain resets exhausted profiles.",
+                  )}
+                </FieldDescription>
+              </Field>
             )}
             <Field>
               <FieldLabel htmlFor="task-credentials">{t("Test accounts (optional)")}</FieldLabel>

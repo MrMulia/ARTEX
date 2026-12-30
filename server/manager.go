@@ -1514,6 +1514,21 @@ func (t *Task) ExternalDriver() bool {
 	return t != nil && pgdb.IsExternalDriver(t.Driver)
 }
 
+// UsesDriverAPI reports whether this task exposes the outside-driver API.
+func (t *Task) UsesDriverAPI() bool {
+	return t != nil && pgdb.UsesDriverAPI(t.Driver)
+}
+
+// ExternalPlanner reports whether planning rounds wait for an outside agent.
+func (t *Task) ExternalPlanner() bool {
+	return t != nil && pgdb.ExternalPlanner(t.Driver)
+}
+
+// ExternalWorkers reports whether worker lanes are claimed by an outside agent.
+func (t *Task) ExternalWorkers() bool {
+	return t != nil && pgdb.ExternalWorkers(t.Driver)
+}
+
 func (m *Manager) taskFromPG(pt *pgdb.Task) *Task {
 	t := taskFromPG(pt, m.pg.Exploration(pt.ExplorationID), m.interceptor)
 	t.assessmentIdentity = m.taskUserAgents[t.ID]

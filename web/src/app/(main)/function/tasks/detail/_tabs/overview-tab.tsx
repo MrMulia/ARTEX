@@ -1939,7 +1939,9 @@ function TaskInterceptRulesCard({ taskId }: { taskId: string }) {
               {t("Turbo on")}
             </Badge>
           )}
-          {driver === "external" && <Badge variant="outline">{t("External driver")}</Badge>}
+          {(driver === "external" || driver === "hybrid" || driver === "hybrid_planner") && (
+            <Badge variant="outline">{driver === "external" ? t("External driver") : t("Hybrid driver")}</Badge>
+          )}
           <span
             id={`task-target-gate-note-${taskId}`}
             className={`text-xs ${

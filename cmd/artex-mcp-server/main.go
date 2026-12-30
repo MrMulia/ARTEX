@@ -268,7 +268,7 @@ func newMCPServer(client *apiClient) *mcpServer {
 					"turbo":            map[string]any{"type": "boolean", "description": "optional Turbo mode switch (default false; pass true explicitly to enable auto-acceptance of non-HumanOnly approval requests and auto-promotion of in-scope agent-discovered scope additions)"},
 					"task_mode":        map[string]any{"type": "string", "enum": []string{"goal", "coverage"}, "description": "optional execution mode (default goal)"},
 					"coverage_profile": map[string]any{"type": "string", "enum": []string{"web_api", "auth_access", "recon_surface"}, "description": "optional coverage profile when task_mode is coverage"},
-					"driver":           map[string]any{"type": "string", "enum": []string{"llm", "external"}, "description": "llm (default) or external; external uses the outside agent as planner and worker through MCP"},
+					"driver":           map[string]any{"type": "string", "enum": []string{"llm", "external", "hybrid", "hybrid_planner"}, "description": "llm (default), external (outside planner and workers), hybrid (LLM planner, outside workers), or hybrid_planner (outside planner, LLM workers)"},
 				}, "description", "goal"),
 				Annotations: wr,
 			},
@@ -355,7 +355,7 @@ func newMCPServer(client *apiClient) *mcpServer {
 			},
 			{
 				Name:        "artex_driver_claim",
-				Description: "Claim one open intent on a free worker lane of an external-driver task. Omit intent_id to take the next ready intent. Omit worker to use the first free lane (work#1, work#2, …).",
+				Description: "Claim one open intent on a free worker lane of an external or hybrid task. The response includes worker_prompt, intent_context, task_brief and constraints. Omit intent_id to take the next ready intent. Omit worker to use the first free lane (work#1, work#2, …).",
 				InputSchema: obj(map[string]any{
 					"task_id":   str("numeric task ID"),
 					"intent_id": str("optional numeric intent ID"),
@@ -389,7 +389,7 @@ func newMCPServer(client *apiClient) *mcpServer {
 			},
 			{
 				Name:        "artex_driver_chat_poll",
-				Description: "Poll Sessions chat and driver work events for an external-driver task. pending means a Main agent message needs a reply. planner_pending means a planning round is waiting: read planner_message, use planner tools, then artex_driver_planner_done. work_pending, writeback_required, frontier_ready, claimed_lanes and events tell the driver to continue without waiting for the operator.",
+				Description: "Poll Sessions chat and driver work events for an external or hybrid task. pending means a Main agent message needs a reply. planner_pending means a planning round is waiting: read planner_message (the inner planner prompt), use planner tools, accept or reject proposals, then artex_driver_planner_done. work_pending, writeback_required, frontier_ready, claimed_lanes, proposals and events tell the driver to continue without waiting for the operator.",
 				InputSchema: obj(map[string]any{"task_id": str("numeric task ID")}, "task_id"),
 				Annotations: ro,
 			},
@@ -411,6 +411,16 @@ func newMCPServer(client *apiClient) *mcpServer {
 					"reason":    str("optional short summary of the planning decision"),
 					"goals_met": map[string]any{"type": "boolean", "description": "true only when every open goal is proven"},
 				}, "task_id"),
+				Annotations: wr,
+			},
+			{
+				Name:        "artex_driver_proposal",
+				Description: "Accept or reject one pending dreamer or tournament proposal on an outside-planner task. Accept writes the lead into the graph; reject drops it.",
+				InputSchema: obj(map[string]any{
+					"task_id": str("numeric task ID"),
+					"id":      str("proposal id from planner_message or chat poll"),
+					"accept":  map[string]any{"type": "boolean", "description": "true to apply the proposal, false to drop it"},
+				}, "task_id", "id", "accept"),
 				Annotations: wr,
 			},
 		},
@@ -950,6 +960,23 @@ func (s *mcpServer) callTool(ctx context.Context, name string, rawArgs json.RawM
 			payload["reason"] = r
 		}
 		return s.client.do(ctx, http.MethodPost, "/api/tasks/"+id+"/driver/planner", payload)
+	case "artex_driver_proposal":
+		var a struct {
+			TaskID string `json:"task_id"`
+			ID     string `json:"id"`
+			Accept bool   `json:"accept"`
+		}
+		if err := json.Unmarshal(rawArgs, &a); err != nil {
+			return "", fmt.Errorf("invalid arguments: %w", err)
+		}
+		id, err := validateNumericID(a.TaskID, "task_id")
+		if err != nil {
+			return "", err
+		}
+		if strings.TrimSpace(a.ID) == "" {
+			return "", fmt.Errorf("id is required")
+		}
+		return s.client.do(ctx, http.MethodPost, "/api/tasks/"+id+"/driver/proposals", map[string]any{"id": a.ID, "accept": a.Accept})
 	default:
 		if s.inner[name] {
 			return s.callDriverInner(ctx, strings.TrimPrefix(name, "artex_"), rawArgs)

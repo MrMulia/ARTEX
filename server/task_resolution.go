@@ -49,6 +49,12 @@ func (s *Server) resolveTaskRoleLLM(t *Task, agentKey string) (taskLLMResolution
 	if t != nil && t.ExternalDriver() {
 		return externalDriverResolution(), nil
 	}
+	if t != nil && t.ExternalPlanner() && (agentKey == "planner" || agentKey == "mainagent" || agentKey == "goals") {
+		return externalDriverResolution(), nil
+	}
+	if t != nil && t.ExternalWorkers() && agentKey == "worker" {
+		return externalDriverResolution(), nil
+	}
 	if s == nil || s.m == nil || s.m.pg == nil {
 		return taskLLMResolution{}, fmt.Errorf("database unavailable")
 	}

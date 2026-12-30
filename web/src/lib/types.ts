@@ -51,7 +51,7 @@ export interface Task {
   planning?: TaskPlanning; // planner recovery state; task detail only, absent without a planner_progress row
   target_gate?: boolean; // target approval gate (opt-in; defaults on for scoped tasks); off = no network-target approval and no target rule enforcement
   turbo?: boolean; // Turbo mode (on by default): the platform accepts this task's approvals automatically; block rules and network controls still apply
-  driver?: "llm" | "external" | string; // llm (default) or external; external keeps the planner and uses outside workers
+  driver?: "llm" | "external" | "hybrid" | "hybrid_planner" | string; // llm (default), external, hybrid, or hybrid_planner
 }
 
 export interface ExternalDriverTask {

@@ -1049,7 +1049,7 @@ func stagnationAppliesToTool(name string, input []byte) bool {
 	}
 	switch name {
 	case "Bash", "WebFetch", "py_exec", "batch_probe", "probe_body_contract",
-		"shell_open", "shell_send", "Monitor", "ExecuteExtraTool":
+		"recon_pipeline", "shell_open", "shell_send", "Monitor", "ExecuteExtraTool":
 		return true
 	case "RawHTTP":
 		return !rawHTTPUsesStructuredCompiler(input)
@@ -1394,6 +1394,14 @@ func (e *Engine) ReadyFor(t *Task) bool {
 	if t != nil && t.ExternalDriver() {
 		return true
 	}
+	if t != nil && t.ExternalPlanner() && !t.ExternalWorkers() {
+		_, w := e.snapshotFor(t)
+		return w != nil
+	}
+	if t != nil && t.ExternalWorkers() && !t.ExternalPlanner() {
+		p, _ := e.snapshotFor(t)
+		return p != nil
+	}
 	p, w := e.snapshotFor(t)
 	return p != nil && w != nil
 }
@@ -1427,7 +1435,7 @@ func (e *Engine) runAdmitted(ctx context.Context, t *Task) bool {
 		})
 	}
 	workers := e.m.Workers()
-	external := t.ExternalDriver()
+	externalWorkers := t.ExternalWorkers()
 	e.deleteMu.RLock()
 	if e.IsDeleting(t.ID) {
 		e.deleteMu.RUnlock()
@@ -1439,7 +1447,7 @@ func (e *Engine) runAdmitted(ctx context.Context, t *Task) bool {
 		return true
 	}
 	routines := 2 + workers
-	if external {
+	if externalWorkers {
 		routines = 2 // planner + claim sweep; LLM workers stay off
 	}
 	rt := e.registerTaskRoutines(ctx, t.ID, routines)
@@ -1463,17 +1471,33 @@ func (e *Engine) runAdmitted(ctx context.Context, t *Task) bool {
 		}
 	}
 	e.touch(t.ID)
-	if external && t.Store != nil {
-		_, _ = t.Store.AppendActivity(db.Activity{
-			Worker:  "planner",
-			Kind:    "text",
-			Summary: "External driver task started: the outside agent is the planner and the worker. LLM planner, LLM workers, goal decomposition and Sessions main-agent stay off. Cursor claims worker lanes, plans through MCP, and runs tools in the sandbox.",
-		})
-		_ = t.Store.ResetPlanningProgress(ctx)
+	if t.Store != nil {
+		switch {
+		case t.ExternalDriver():
+			_, _ = t.Store.AppendActivity(db.Activity{
+				Worker:  "planner",
+				Kind:    "text",
+				Summary: "External driver task started: the outside agent is the planner and the worker. LLM planner, LLM workers, goal decomposition and Sessions main-agent stay off. Cursor claims worker lanes, plans through MCP, and runs tools in the sandbox.",
+			})
+			_ = t.Store.ResetPlanningProgress(ctx)
+		case t.ExternalWorkers():
+			_, _ = t.Store.AppendActivity(db.Activity{
+				Worker:  "planner",
+				Kind:    "text",
+				Summary: "Hybrid driver task started: the inner LLM planner dispatches intents; an outside agent claims worker lanes and runs tools in the sandbox.",
+			})
+		case t.ExternalPlanner():
+			_, _ = t.Store.AppendActivity(db.Activity{
+				Worker:  "planner",
+				Kind:    "text",
+				Summary: "Hybrid-planner task started: an outside agent plans through MCP; inner LLM workers execute claimed intents.",
+			})
+			_ = t.Store.ResetPlanningProgress(ctx)
+		}
 	}
 	runTaskRoutine(rt, func(loopCtx context.Context) { e.plannerLoop(loopCtx, t) })
 	runTaskRoutine(rt, func(loopCtx context.Context) { e.claimSweepLoop(loopCtx, t, db.IntentClaimHeartbeatInterval) })
-	if !external {
+	if !externalWorkers {
 		for i := range workers {
 			name := fmt.Sprintf("work#%d", i+1)
 			runTaskRoutine(rt, func(loopCtx context.Context) { e.workerLoop(loopCtx, t, name) })
@@ -1863,7 +1887,7 @@ func (e *Engine) plannerLoop(ctx context.Context, t *Task) {
 			}
 		}
 		planner, _ := e.snapshotFor(t)
-		if t.ExternalDriver() {
+		if t.ExternalPlanner() {
 			if e.externalPlan == nil {
 				return
 			}
@@ -2000,7 +2024,7 @@ func (e *Engine) plannerLoop(ctx context.Context, t *Task) {
 		resets := t.planResets.Load()
 		var met bool
 		var reason string
-		if t.ExternalDriver() {
+		if t.ExternalPlanner() {
 			met, reason, err = e.externalPlan(pctx, t, round, src, triggers)
 		} else {
 			if e.openTournament(pctx, t) {
@@ -2224,7 +2248,7 @@ func (e *Engine) waitForWork(ctx context.Context, store *db.ExplorationStore, be
 }
 
 func (e *Engine) workerLoop(ctx context.Context, t *Task, name string) {
-	if t != nil && t.ExternalDriver() {
+	if t != nil && t.ExternalWorkers() {
 		return
 	}
 	for {
@@ -2831,8 +2855,8 @@ func (e *Engine) checkpointUnfinished(t *Task, worker *agent.Worker, name string
 // task pause/delete/shutdown still stops it). Returns an error if the run could not
 // be started; the intent is left untouched in that case.
 func (e *Engine) runDetachedIntent(ctx context.Context, t *Task, intentID int64, requestID, message, agentMessage string) error {
-	if t != nil && t.ExternalDriver() {
-		return fmt.Errorf("external-driver tasks do not run LLM workers")
+	if t != nil && t.ExternalWorkers() {
+		return fmt.Errorf("this task does not run LLM workers")
 	}
 	if !e.beginTaskOperation(t.ID) {
 		return fmt.Errorf("task is not accepting work")

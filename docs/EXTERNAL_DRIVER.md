@@ -1,14 +1,23 @@
 # External driver trial
 
 ARTEX keeps the sandbox, recording proxy, scope, approvals, graphs and
-evidence. An outside agent (for example Cursor) is the planner, the worker,
-and the Sessions main-agent. ARTEX does **not** call an LLM provider on
-these tasks.
+evidence. On a fully external task, an outside agent (for example Cursor) is
+the planner, the worker, and the Sessions main-agent. ARTEX does **not** call
+an LLM provider on those tasks. Hybrid modes split that work: `hybrid` keeps
+the inner LLM planner and lets an outside agent claim worker lanes;
+`hybrid_planner` waits for an outside planner while inner LLM workers execute.
 
 ## Create a task
 
-In the UI, open **New task** and turn on **External driver**. The same
+In the UI, open **New task** and choose a **Driver**. The same
 option is available over HTTP and MCP.
+
+| `driver` | Planner | Workers |
+| --- | --- | --- |
+| `llm` (default) | inner LLM | inner LLM |
+| `external` | outside agent | outside agent |
+| `hybrid` | inner LLM | outside agent |
+| `hybrid_planner` | outside agent | inner LLM |
 
 The **LLM → External driver** tab lists those tasks. On the task **Sessions**
 tab the header badge shows **(External)** for planner, main agent and worker.
@@ -24,11 +33,14 @@ POST /api/tasks
 }
 ```
 
-`driver` defaults to `llm`. Goal decomposition is skipped and the raw task
-goal is seeded. One seed intent is issued so the outside agent can claim it
-immediately. After that the planner loop still wakes on facts, finishes and
-heartbeats, but each round waits for the outside driver instead of calling
-an LLM.
+`driver` defaults to `llm`. Fully external and `hybrid_planner` skip goal
+decomposition and seed the raw task goal. `external` and `hybrid` issue one
+seed intent so the outside agent can claim it immediately.
+
+After that the planner loop still wakes on facts, finishes and
+heartbeats. Outside-planner rounds wait for the outside driver instead of
+calling an LLM. `planner_message` includes the inner planner prompt,
+constraints, graph overview, and any pending dreamer or tournament proposals.
 
 Approvals stay human-only in the ARTEX UI (or Turbo, if that task has Turbo on).
 The driver API does not expose approval tools. Bash and WebFetch still run
@@ -46,7 +58,8 @@ workers: planner/worker/main domain tools, **RawHTTP / RaceHTTP / AuthMatrix**
 | `GET` | `/api/tasks/{id}/driver` | Status, open frontier, claimed lanes, pending events, planner wait |
 | `GET` | `/api/driver/catalog` | Full planner/worker/main-agent tool catalog |
 | `GET` | `/api/tasks/{id}/driver/tools` | Guarded tools for this task, with schemas |
-| `POST` | `/api/tasks/{id}/driver/claim` | Claim one intent on a free lane (`intent_id`, `worker` optional) |
+| `POST` | `/api/tasks/{id}/driver/claim` | Claim one intent on a free lane (`intent_id`, `worker` optional). Returns `worker_prompt`, `intent_context`, `task_brief` and `constraints`. |
+| `POST` | `/api/tasks/{id}/driver/proposals` | Accept or reject a pending dreamer/tournament proposal (`id`, `accept`) |
 | `POST` | `/api/tasks/{id}/driver/call` | Call one tool (`tool`, `input`, optional `worker` / `intent_id`) |
 | `POST` | `/api/tasks/{id}/driver/finish` | Settle a lane (`done`, `blocked`, `exhausted`, `stopped`, `open`) |
 | `GET` | `/api/tasks/{id}/driver/chat` | Poll Sessions chat, planner wait, and driver work events |
@@ -74,7 +87,7 @@ checkpoint fact and emits a Sessions event. The planner is woken on finish.
 
 `artex-mcp-server` wraps the same HTTP API:
 
-- `artex_create_task` accepts `driver: "external"`
+- `artex_create_task` accepts `driver`: `llm`, `external`, `hybrid`, or `hybrid_planner`
 - `artex_driver_status`
 - `artex_driver_tools`
 - `artex_driver_claim`
@@ -85,7 +98,10 @@ checkpoint fact and emits a Sessions event. The planner is woken on finish.
   drained `events`
 - `artex_driver_chat_reply`
 - `artex_driver_planner_done`
-- one `artex_<tool>` MCP tool per inner capability (`artex_Bash`, `artex_add_intent`, `artex_set_goals`, …). Each takes `task_id` plus that tool's arguments and executes through the external driver.
+- `artex_driver_proposal` — accept or reject a pending dreamer/tournament lead
+- one `artex_<tool>` MCP tool per inner capability (`artex_Bash`, `artex_add_intent`, `artex_recon_pipeline`, `artex_set_goals`, …). Each takes `task_id` plus that tool's arguments and executes through the external driver.
+
+`recon_pipeline` runs httpx, katana and nuclei in the task sandbox and ingests the outputs.
 
 Point the MCP server at the running ARTEX instance with `ARTEX_URL` and
 `ARTEX_TOKEN`. Do not run scanners on the host to bypass the sandbox.

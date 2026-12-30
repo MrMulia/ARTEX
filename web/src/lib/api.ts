@@ -486,7 +486,7 @@ export const api = {
     credentials?: TaskCredentialInput[];
     targetGate?: boolean; // omitted = backend default (on for scoped tasks); false = explicit opt-out
     turbo?: boolean; // omitted = off
-    driver?: "llm" | "external"; // omitted = llm
+    driver?: "llm" | "external" | "hybrid" | "hybrid_planner"; // omitted = llm
   }) => {
     // A pre-profile panel would silently ignore an extra field on POST /tasks.
     const heavy = input.workerMemoryProfile === "heavy";

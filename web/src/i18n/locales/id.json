@@ -3196,5 +3196,13 @@
   "Python PoC copied": "PoC Python disalin",
   "No Python script generated.": "Tidak ada skrip Python yang dibuat.",
   "Shell PoC copied": "PoC shell disalin",
-  "No shell script generated.": "Tidak ada skrip shell yang dibuat."
+  "No shell script generated.": "Tidak ada skrip shell yang dibuat.",
+  "Hybrid driver": "Penggerak hibrida",
+  "Driver": "Penggerak",
+  "Inner LLM planner and workers": "Perencana dan worker LLM internal",
+  "External driver (outside agent chats in Sessions)": "Penggerak eksternal (agen luar mengobrol di Sesi)",
+  "Hybrid: LLM planner, outside workers": "Hibrida: perencana LLM, worker luar",
+  "Hybrid: outside planner, LLM workers": "Hibrida: perencana luar, worker LLM",
+  "Inner LLM is the default. External uses an outside agent as planner and worker and does not call an LLM. Hybrid keeps the inner planner and lets an outside agent claim worker lanes. Hybrid planner waits for an outside planner while inner workers execute. Sandbox, scope, intercept rules and approvals still apply.": "LLM internal adalah bawaan. Eksternal memakai agen luar sebagai perencana dan worker dan tidak memanggil LLM. Hibrida mempertahankan perencana internal dan membiarkan agen luar mengklaim jalur worker. Perencana hibrida menunggu perencana luar sementara worker internal mengeksekusi. Sandbox, cakupan, aturan intersep, dan persetujuan tetap berlaku.",
+  "External tasks wait for the outside agent to plan and claim intents. Connect an MCP client with ARTEX_URL and ARTEX_TOKEN, then plan, claim, call tools, and finish.": "Tugas eksternal menunggu agen luar merencanakan dan mengklaim intent. Hubungkan klien MCP dengan ARTEX_URL dan ARTEX_TOKEN, lalu rencanakan, klaim, panggil alat, dan selesaikan."
 }

@@ -247,7 +247,7 @@ func TestIsNoTargetTool(t *testing.T) {
 	}
 	for _, name := range []string{
 		"Bash", "WebFetch", "py_exec", "RawHTTP", "RaceHTTP",
-		"batch_probe", "probe_body_contract", "AuthMatrix", "verify_sqli",
+		"batch_probe", "probe_body_contract", "AuthMatrix", "verify_sqli", "recon_pipeline",
 		"ExecuteExtraTool", "mcp__browser__browser_navigate",
 	} {
 		if IsNoTargetTool(name) {

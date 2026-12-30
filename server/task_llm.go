@@ -839,6 +839,20 @@ func (s *Server) taskRuntimeAvailable(t *Task, agentKeys ...string) bool {
 	if t.ExternalDriver() {
 		return false
 	}
+	filtered := make([]string, 0, len(agentKeys))
+	for _, key := range agentKeys {
+		if t.ExternalPlanner() && (key == "planner" || key == "mainagent" || key == "goals") {
+			continue
+		}
+		if t.ExternalWorkers() && key == "worker" {
+			continue
+		}
+		filtered = append(filtered, key)
+	}
+	if len(filtered) == 0 {
+		return true
+	}
+	agentKeys = filtered
 	state := t.llmStateSnapshot()
 	unboundReady := false
 	if len(state.ProfileIDs) > 0 {

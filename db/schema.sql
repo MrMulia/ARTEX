@@ -609,12 +609,13 @@ ALTER TABLE tasks ADD COLUMN IF NOT EXISTS target_gate_opt_out BOOLEAN NOT NULL 
 -- turbo. false (default) = every request waits for an operator. Also added by migration 0031.
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS turbo BOOLEAN NOT NULL DEFAULT false;
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS llm_rotate BOOLEAN NOT NULL DEFAULT false;
--- Who drives the planner/worker loop: llm (default) or external. Also added by
--- migration 0050.
+-- Who drives the planner/worker loop: llm (default), external, hybrid, or
+-- hybrid_planner. Also added by migration 0050; hybrid values by task_driver_hybrid.
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS driver TEXT NOT NULL DEFAULT 'llm';
+ALTER TABLE tasks DROP CONSTRAINT IF EXISTS tasks_driver_valid;
 DO $$
 BEGIN
-    ALTER TABLE tasks ADD CONSTRAINT tasks_driver_valid CHECK (driver IN ('llm', 'external'));
+    ALTER TABLE tasks ADD CONSTRAINT tasks_driver_valid CHECK (driver IN ('llm', 'external', 'hybrid', 'hybrid_planner'));
 EXCEPTION
     WHEN duplicate_object THEN NULL;
 END $$;

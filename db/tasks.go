@@ -81,9 +81,9 @@ type Task struct {
 	// is separate from TargetGate: the gate stays on and block rules still
 	// refuse. false (default) = every request waits for an operator.
 	Turbo bool `json:"turbo"`
-	// Driver is who runs the planner/worker loop: "llm" (default) or "external".
-	// External tasks start without an LLM profile; an outside agent claims
-	// intents and calls the same guarded tools.
+	// Driver is who runs the planner/worker loop: "llm" (default), "external",
+	// "hybrid" (LLM planner, outside workers) or "hybrid_planner" (outside
+	// planner, LLM workers). Fully external tasks start without an LLM profile.
 	Driver string `json:"driver"`
 	// CoverageEnabled is the master switch of the "asset coverage" feature (default true). When false:
 	// do not compute/show test coverage, do not auto-accumulate task_scope (source=auto), do not open
@@ -1346,12 +1346,14 @@ UPDATE tasks
 }
 
 const (
-	TaskDriverLLM      = "llm"
-	TaskDriverExternal = "external"
+	TaskDriverLLM           = "llm"
+	TaskDriverExternal      = "external"
+	TaskDriverHybrid        = "hybrid"         // LLM planner, outside workers
+	TaskDriverHybridPlanner = "hybrid_planner" // outside planner, LLM workers
 )
 
 // ErrTaskDriverInvalid is returned when a task is created with an unknown driver.
-var ErrTaskDriverInvalid = errors.New("invalid driver: must be llm or external")
+var ErrTaskDriverInvalid = errors.New("invalid driver: must be llm, external, hybrid, or hybrid_planner")
 
 // NormalizeTaskDriver returns the stored driver name. Empty defaults to llm.
 func NormalizeTaskDriver(driver string) (string, error) {
@@ -1360,12 +1362,37 @@ func NormalizeTaskDriver(driver string) (string, error) {
 		return TaskDriverLLM, nil
 	case TaskDriverExternal:
 		return TaskDriverExternal, nil
+	case TaskDriverHybrid:
+		return TaskDriverHybrid, nil
+	case TaskDriverHybridPlanner:
+		return TaskDriverHybridPlanner, nil
 	default:
 		return "", fmt.Errorf("%w: %q", ErrTaskDriverInvalid, driver)
 	}
 }
 
-// IsExternalDriver reports whether driver names the outside-agent loop.
+// IsExternalDriver reports whether driver names the fully outside-agent loop
+// (planner and workers). Hybrid modes are not included.
 func IsExternalDriver(driver string) bool {
 	return driver == TaskDriverExternal
+}
+
+// UsesDriverAPI reports whether the task exposes the outside-driver HTTP/MCP API.
+func UsesDriverAPI(driver string) bool {
+	switch driver {
+	case TaskDriverExternal, TaskDriverHybrid, TaskDriverHybridPlanner:
+		return true
+	default:
+		return false
+	}
+}
+
+// ExternalPlanner reports whether planning rounds wait for an outside agent.
+func ExternalPlanner(driver string) bool {
+	return driver == TaskDriverExternal || driver == TaskDriverHybridPlanner
+}
+
+// ExternalWorkers reports whether worker lanes are claimed by an outside agent.
+func ExternalWorkers(driver string) bool {
+	return driver == TaskDriverExternal || driver == TaskDriverHybrid
 }

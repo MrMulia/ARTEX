@@ -35,7 +35,7 @@ func (s *Server) launchTask(t *Task, seedText string, seedFirstIntent, skipGoals
 	}
 	s.seed(t, seedText)
 	s.fingerprintTaskAsync(t, seedText)
-	if seedFirstIntent || t.ExternalDriver() {
+	if seedFirstIntent || t.ExternalWorkers() {
 		s.seedFirstIntent(t)
 	}
 	if skipGoals {
@@ -53,8 +53,8 @@ func (s *Server) startTaskEngine(t *Task) {
 		return
 	}
 	roundSummary := "round 0 goal decomposition"
-	if t.ExternalDriver() {
-		roundSummary = "round 0 goal seed (external driver, no LLM)"
+	if t.ExternalPlanner() {
+		roundSummary = "round 0 goal seed (outside planner, no LLM decomposition)"
 	}
 	s.engine.emitActivity(t, db.Activity{Worker: "planner", Kind: "round",
 		Summary: roundSummary})
@@ -926,8 +926,8 @@ func (s *Server) createGoals(ctx context.Context, t *Task, emit func(db.Activity
 	if strings.TrimSpace(t.Goal) == "" {
 		return nil, fmt.Errorf("task %s has empty goal", t.ID)
 	}
-	if t.ExternalDriver() {
-		log.Printf("[goals] task %s: external driver task, seeding raw goal without LLM decomposition", t.ID)
+	if t.ExternalPlanner() {
+		log.Printf("[goals] task %s: outside planner, seeding raw goal without LLM decomposition", t.ID)
 		return seedRawGoal(t, nil)
 	}
 	if goals, err := skippedGoals(t); err != nil || len(goals) > 0 {

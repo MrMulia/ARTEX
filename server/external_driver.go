@@ -56,6 +56,7 @@ type externalDriverSession struct {
 	ctx               context.Context
 	wroteBack         bool
 	writebackNotified bool
+	promptSent        bool
 	execCalls         int
 	previews          []string
 }
@@ -140,8 +141,32 @@ func (s *Server) requireExternalTask(w http.ResponseWriter, r *http.Request) (*T
 		writeErr(w, 404, "task not found")
 		return nil, false
 	}
-	if !t.ExternalDriver() {
-		writeErr(w, 400, "task driver is not external")
+	if !t.UsesDriverAPI() {
+		writeErr(w, 400, "task driver does not expose the outside-driver API")
+		return nil, false
+	}
+	return t, true
+}
+
+func (s *Server) requireExternalWorkers(w http.ResponseWriter, r *http.Request) (*Task, bool) {
+	t, ok := s.requireExternalTask(w, r)
+	if !ok {
+		return nil, false
+	}
+	if !t.ExternalWorkers() {
+		writeErr(w, 400, "this task uses inner LLM workers; claim lanes through the engine")
+		return nil, false
+	}
+	return t, true
+}
+
+func (s *Server) requireExternalPlanner(w http.ResponseWriter, r *http.Request) (*Task, bool) {
+	t, ok := s.requireExternalTask(w, r)
+	if !ok {
+		return nil, false
+	}
+	if !t.ExternalPlanner() {
+		writeErr(w, 400, "this task uses the inner LLM planner")
 		return nil, false
 	}
 	return t, true
@@ -298,7 +323,7 @@ func (s *Server) driverOverview(w http.ResponseWriter, r *http.Request) {
 	tasks := make([]map[string]any, 0)
 	if s.m != nil {
 		for _, t := range s.m.List() {
-			if t == nil || !t.ExternalDriver() {
+			if t == nil || !t.UsesDriverAPI() {
 				continue
 			}
 			item := map[string]any{
@@ -311,6 +336,7 @@ func (s *Server) driverOverview(w http.ResponseWriter, r *http.Request) {
 				"paused":      s.engine != nil && s.engine.IsPaused(t.ID),
 				"frontier":    0,
 				"workers":     s.driverLaneCount(),
+				"driver":      t.Driver,
 			}
 			if t.Store != nil {
 				if frontier, err := t.Store.ReadyFrontier(50); err == nil {
@@ -359,6 +385,9 @@ func (s *Server) driverStatus(w http.ResponseWriter, r *http.Request) {
 		sess.mu.Unlock()
 	}
 	s.attachPlannerPoll(t, out)
+	if pending := s.pendingDriverProposals(t.ID); len(pending) > 0 {
+		out["proposals"] = pending
+	}
 	writeJSON(w, 200, out)
 }
 
@@ -389,7 +418,7 @@ func (s *Server) driverCatalog(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) driverClaim(w http.ResponseWriter, r *http.Request) {
-	t, ok := s.requireExternalTask(w, r)
+	t, ok := s.requireExternalWorkers(w, r)
 	if !ok {
 		return
 	}
@@ -448,7 +477,7 @@ func (s *Server) driverClaim(w http.ResponseWriter, r *http.Request) {
 	stopHB := startClaimHeartbeat(t.Store, db.IntentClaimHeartbeatInterval, lane, intent.ID, token, claimedAt, cancel)
 	sess := &externalDriverSession{
 		worker: lane, intent: intent, token: token, claimedAt: claimedAt,
-		stopHB: stopHB, cancel: cancel, ctx: workCtx,
+		stopHB: stopHB, cancel: cancel, ctx: workCtx, promptSent: true,
 	}
 	s.putDriverLane(t.ID, lane, sess)
 	go func() {
@@ -463,16 +492,18 @@ func (s *Server) driverClaim(w http.ResponseWriter, r *http.Request) {
 		NodeID: &intent.ID, Worker: lane, Kind: "system",
 		Summary: fmt.Sprintf("Claimed intent #%d (external driver %s).", intent.ID, lane),
 	})
-	writeJSON(w, 200, map[string]any{
+	out := map[string]any{
 		"intent":     intent,
 		"worker":     lane,
 		"claimed_at": claimedAt.UTC().Format(time.RFC3339),
 		"workers":    s.driverLaneCount(),
-	})
+	}
+	s.attachClaimContext(workCtx, t, intent, lane, out)
+	writeJSON(w, 200, out)
 }
 
 func (s *Server) driverFinish(w http.ResponseWriter, r *http.Request) {
-	t, ok := s.requireExternalTask(w, r)
+	t, ok := s.requireExternalWorkers(w, r)
 	if !ok {
 		return
 	}
@@ -736,6 +767,17 @@ func (s *Server) driverCall(w http.ResponseWriter, r *http.Request) {
 		resp["writeback_required"] = true
 		resp["writeback_hint"] = "Call record_fact or report_finding with this intent_id before driver_finish."
 	}
+	if sess != nil && intent != nil {
+		sess.mu.Lock()
+		needPrompt := !sess.promptSent
+		if needPrompt {
+			sess.promptSent = true
+		}
+		sess.mu.Unlock()
+		if needPrompt {
+			s.attachClaimContext(workCtx, t, intent, lane, resp)
+		}
+	}
 	writeJSON(w, 200, resp)
 }
 
@@ -990,4 +1032,47 @@ func (s *Server) releaseExternalDriver(taskID string) {
 		}
 	}
 	s.cancelExternalPlanner(taskID, fmt.Errorf("external planner cancelled"))
+}
+
+func (s *Server) attachClaimContext(ctx context.Context, t *Task, intent *db.Node, lane string, out map[string]any) {
+	if s == nil || t == nil || intent == nil || out == nil {
+		return
+	}
+	dataDir := ""
+	proxy, ca := "", ""
+	if s.m != nil {
+		dataDir = s.m.dir
+		proxy, ca = s.m.ProxyAddr(), s.m.ProxyCACert()
+	}
+	taskID, _ := strconv.ParseInt(t.ID, 10, 64)
+	runDir := agent.EnsureRunDir(dataDir, taskID, intent.ID)
+	prompt := agent.WorkerPrompt(proxy, ca, dataDir, runDir)
+	if t.Store != nil {
+		constraints := agent.ConstraintPrompt(t.Store)
+		prompt += constraints
+		if strings.TrimSpace(constraints) != "" {
+			out["constraints"] = constraints
+		}
+	}
+	prompt += agent.IntentTaskPrompt(intent)
+	out["worker_prompt"] = prompt
+
+	rt, err := s.assembleDriverTools(ctx, t, intent, lane)
+	if err != nil || rt == nil {
+		return
+	}
+	if rt.Cleanup != nil {
+		defer rt.Cleanup()
+	}
+	tc := &actool.ToolContext{WorkingDir: rt.WorkingDir, Env: rt.BashEnv}
+	if tool, ok := rt.ByName["get_intent_context"]; ok {
+		if res, callErr := tool.Call(ctx, []byte(`{}`), tc); callErr == nil && !res.IsError {
+			out["intent_context"] = strings.TrimSpace(res.Flatten())
+		}
+	}
+	if tool, ok := rt.ByName["task_brief"]; ok {
+		if res, callErr := tool.Call(ctx, []byte(`{}`), tc); callErr == nil && !res.IsError {
+			out["task_brief"] = strings.TrimSpace(res.Flatten())
+		}
+	}
 }

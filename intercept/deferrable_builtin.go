@@ -24,6 +24,7 @@ var deferrableTargetBuiltins = strSet(
 	"AuthMatrix",
 	"verify_graphql", "verify_jwt_oidc",
 	"verify_sqli", "verify_timing", "batch_probe", "probe_body_contract",
+	"recon_pipeline",
 )
 
 // DeferrableNoTargetBuiltin reports whether name is a specialised built-in tool

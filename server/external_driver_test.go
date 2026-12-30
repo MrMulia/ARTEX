@@ -136,7 +136,7 @@ func TestExternalDriverClaimCallFinish(t *testing.T) {
 		name, _ := item["name"].(string)
 		have[name] = true
 	}
-	for _, name := range []string{"Bash", "add_intent", "set_goals", "add_hint", "prove_goal"} {
+	for _, name := range []string{"Bash", "add_intent", "set_goals", "add_hint", "prove_goal", "recon_pipeline"} {
 		if !have[name] {
 			t.Fatalf("driver tools missing %s: %v", name, body)
 		}
@@ -145,6 +145,12 @@ func TestExternalDriverClaimCallFinish(t *testing.T) {
 	code, body = g.do(t, "POST", "/api/tasks/"+id+"/driver/claim", `{}`)
 	if code != 200 {
 		t.Fatalf("claim: %d %v", code, body)
+	}
+	if prompt, _ := body["worker_prompt"].(string); !strings.Contains(prompt, "intent") {
+		t.Fatalf("claim missing worker_prompt: %v", body["worker_prompt"])
+	}
+	if _, ok := body["task_brief"]; !ok {
+		t.Fatalf("claim missing task_brief: %v", body)
 	}
 
 	code, body = g.do(t, "POST", "/api/tasks/"+id+"/driver/call", `{"tool":"list_goals","input":{}}`)
@@ -175,6 +181,11 @@ func TestExternalDriverClaimCallFinish(t *testing.T) {
 
 func TestExternalDriverMultiClaim(t *testing.T) {
 	g := newLiveGateServer(t)
+	oldWorkers := g.m.Workers()
+	if err := g.m.SetWorkers(defaultWorkers); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = g.m.SetWorkers(oldWorkers) })
 	code, body := g.do(t, "POST", "/api/tasks", `{"description":"external driver lanes","goal":"`+gateTestGoal+`","driver":"external"}`)
 	if code != 201 {
 		t.Fatalf("create: %d %v", code, body)
@@ -289,7 +300,7 @@ func TestExternalDriverPlannerRound(t *testing.T) {
 	if !pending {
 		t.Fatalf("planner round never waited for the outside driver: %d %v", code, body)
 	}
-	if msg, _ := body["planner_message"].(string); !strings.Contains(msg, "inner planner") {
+	if msg, _ := body["planner_message"].(string); !strings.Contains(msg, "inner planner") || !strings.Contains(msg, "add_intent") {
 		t.Fatalf("planner_message = %v", body["planner_message"])
 	}
 

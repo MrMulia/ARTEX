@@ -3196,5 +3196,13 @@
   "Python PoC copied": "Python PoC kopyalandı",
   "No Python script generated.": "Python betiği oluşturulmadı.",
   "Shell PoC copied": "Kabuk PoC kopyalandı",
-  "No shell script generated.": "Kabuk betiği oluşturulmadı."
+  "No shell script generated.": "Kabuk betiği oluşturulmadı.",
+  "Hybrid driver": "Hibrit sürücü",
+  "Driver": "Sürücü",
+  "Inner LLM planner and workers": "İç LLM planlayıcı ve worker'lar",
+  "External driver (outside agent chats in Sessions)": "Harici sürücü (dış ajan Oturumlar'da sohbet eder)",
+  "Hybrid: LLM planner, outside workers": "Hibrit: LLM planlayıcı, dış worker'lar",
+  "Hybrid: outside planner, LLM workers": "Hibrit: dış planlayıcı, LLM worker'lar",
+  "Inner LLM is the default. External uses an outside agent as planner and worker and does not call an LLM. Hybrid keeps the inner planner and lets an outside agent claim worker lanes. Hybrid planner waits for an outside planner while inner workers execute. Sandbox, scope, intercept rules and approvals still apply.": "İç LLM varsayılandır. Harici, dış bir ajanı planlayıcı ve worker olarak kullanır ve LLM çağırmaz. Hibrit iç planlayıcıyı korur ve dış ajanın worker şeritlerini üstlenmesine izin verir. Hibrit planlayıcı, iç worker'lar çalışırken dış planlayıcıyı bekler. Sandbox, kapsam, kesme kuralları ve onaylar geçerliliğini korur.",
+  "External tasks wait for the outside agent to plan and claim intents. Connect an MCP client with ARTEX_URL and ARTEX_TOKEN, then plan, claim, call tools, and finish.": "Harici görevler, dış ajanın planlamasını ve intent üstlenmesini bekler. ARTEX_URL ve ARTEX_TOKEN ile bir MCP istemcisi bağlayın, ardından planlayın, üstlenin, araçları çağırın ve bitirin."
 }

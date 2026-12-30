@@ -3196,5 +3196,13 @@
   "Python PoC copied": "Đã sao chép PoC Python",
   "No Python script generated.": "Chưa tạo kịch bản Python.",
   "Shell PoC copied": "Đã sao chép PoC shell",
-  "No shell script generated.": "Chưa tạo kịch bản shell."
+  "No shell script generated.": "Chưa tạo kịch bản shell.",
+  "Hybrid driver": "Trình điều khiển lai",
+  "Driver": "Trình điều khiển",
+  "Inner LLM planner and workers": "Bộ lập kế hoạch và worker LLM nội bộ",
+  "External driver (outside agent chats in Sessions)": "Trình điều khiển ngoài (tác nhân bên ngoài trò chuyện trong Phiên)",
+  "Hybrid: LLM planner, outside workers": "Lai: bộ lập kế hoạch LLM, worker bên ngoài",
+  "Hybrid: outside planner, LLM workers": "Lai: bộ lập kế hoạch bên ngoài, worker LLM",
+  "Inner LLM is the default. External uses an outside agent as planner and worker and does not call an LLM. Hybrid keeps the inner planner and lets an outside agent claim worker lanes. Hybrid planner waits for an outside planner while inner workers execute. Sandbox, scope, intercept rules and approvals still apply.": "LLM nội bộ là mặc định. Ngoài dùng tác nhân bên ngoài làm bộ lập kế hoạch và worker và không gọi LLM. Lai giữ bộ lập kế hoạch nội bộ và để tác nhân bên ngoài nhận làn worker. Bộ lập kế hoạch lai chờ bộ lập kế hoạch bên ngoài trong khi worker nội bộ thực thi. Sandbox, phạm vi, quy tắc chặn và phê duyệt vẫn áp dụng.",
+  "External tasks wait for the outside agent to plan and claim intents. Connect an MCP client with ARTEX_URL and ARTEX_TOKEN, then plan, claim, call tools, and finish.": "Tác vụ ngoài chờ tác nhân bên ngoài lập kế hoạch và nhận intent. Kết nối máy khách MCP với ARTEX_URL và ARTEX_TOKEN, rồi lập kế hoạch, nhận, gọi công cụ và hoàn tất."
 }

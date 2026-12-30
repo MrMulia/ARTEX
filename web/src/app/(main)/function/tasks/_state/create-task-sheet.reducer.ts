@@ -65,8 +65,8 @@ export type CreateTaskForm = {
   targetGateMode: "auto" | "on" | "off";
   /** Turbo mode: approvals of this task are accepted automatically; on by default. */
   turbo: boolean;
-  /** External driver: an outside agent runs the task; off by default so the inner LLM still plans and works. */
-  externalDriver: boolean;
+  /** Who plans and works: llm (default), external, hybrid (LLM planner, outside workers), or hybrid_planner. */
+  driver: "llm" | "external" | "hybrid" | "hybrid_planner";
   /** Test accounts declared at creation (#3); an empty password = the agent registers that account and records it. */
   credentials: TaskCredentialInput[];
 };
@@ -138,7 +138,7 @@ export const initialCreateTaskForm: CreateTaskForm = {
   interceptRules: [],
   targetGateMode: "auto",
   turbo: true,
-  externalDriver: false,
+  driver: "llm",
   credentials: [],
 };
 

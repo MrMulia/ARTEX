@@ -1515,7 +1515,7 @@ function route(m: string, path: string, seg: string[], q: URLSearchParams, b: Re
   if (path === "/driver" && m === "GET") {
     return {
       tasks: mockTasks
-        .filter((task) => task.driver === "external")
+        .filter((task) => task.driver === "external" || task.driver === "hybrid" || task.driver === "hybrid_planner")
         .map((task) => {
           const paused = task.paused === true || task.status === "paused";
           const started = !paused && (task.status === "running" || task.status === "created");
@@ -1562,7 +1562,7 @@ function route(m: string, path: string, seg: string[], q: URLSearchParams, b: Re
       target_gate: requestedTargetGate ?? hasScope,
       target_gate_opt_out: requestedTargetGate === false,
       turbo: b.turbo !== false,
-      driver: b.driver === "external" ? "external" : "llm",
+      driver: b.driver === "external" || b.driver === "hybrid" || b.driver === "hybrid_planner" ? b.driver : "llm",
       created_at: now.toISOString(),
       created_unix: Math.floor(now.getTime() / 1000),
       paused: false,

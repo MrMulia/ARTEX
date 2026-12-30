@@ -3196,5 +3196,13 @@
   "Python PoC copied": "PoC Python copié",
   "No Python script generated.": "Aucun script Python généré.",
   "Shell PoC copied": "PoC shell copié",
-  "No shell script generated.": "Aucun script shell généré."
+  "No shell script generated.": "Aucun script shell généré.",
+  "Hybrid driver": "Pilote hybride",
+  "Driver": "Pilote",
+  "Inner LLM planner and workers": "Planificateur et workers LLM internes",
+  "External driver (outside agent chats in Sessions)": "Pilote externe (un agent externe discute dans Sessions)",
+  "Hybrid: LLM planner, outside workers": "Hybride : planificateur LLM, workers externes",
+  "Hybrid: outside planner, LLM workers": "Hybride : planificateur externe, workers LLM",
+  "Inner LLM is the default. External uses an outside agent as planner and worker and does not call an LLM. Hybrid keeps the inner planner and lets an outside agent claim worker lanes. Hybrid planner waits for an outside planner while inner workers execute. Sandbox, scope, intercept rules and approvals still apply.": "Le LLM interne est le défaut. Externe utilise un agent externe comme planificateur et worker et n'appelle pas de LLM. Hybride conserve le planificateur interne et laisse un agent externe prendre les voies worker. Planificateur hybride attend un planificateur externe pendant que les workers internes exécutent. Le bac à sable, le périmètre, les règles d'interception et les approbations restent applicables.",
+  "External tasks wait for the outside agent to plan and claim intents. Connect an MCP client with ARTEX_URL and ARTEX_TOKEN, then plan, claim, call tools, and finish.": "Les tâches externes attendent que l'agent externe planifie et prenne des intentions. Connectez un client MCP avec ARTEX_URL et ARTEX_TOKEN, puis planifiez, prenez, appelez les outils et terminez."
 }

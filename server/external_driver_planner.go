@@ -42,6 +42,7 @@ func (s *Server) waitExternalPlanner(ctx context.Context, t *Task, round int, sr
 	if ctx == nil {
 		ctx = context.Background()
 	}
+	s.queueTournamentProposal(ctx, t)
 	message := s.externalPlannerPrompt(ctx, t, round, src, triggers)
 	done := make(chan externalPlannerResult, 1)
 	s.externalPlanner.Store(t.ID, &externalPlannerMailbox{
@@ -135,7 +136,7 @@ func (s *Server) cancelExternalPlanner(taskID string, err error) {
 }
 
 func (s *Server) driverPlannerDone(w http.ResponseWriter, r *http.Request) {
-	t, ok := s.requireExternalTask(w, r)
+	t, ok := s.requireExternalPlanner(w, r)
 	if !ok {
 		return
 	}
@@ -185,8 +186,16 @@ func (s *Server) attachPlannerPoll(t *Task, out map[string]any) {
 
 func (s *Server) externalPlannerPrompt(ctx context.Context, t *Task, round int, src string, triggers []agent.TriggerEvent) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "You are the ARTEX inner planner for external-driver task %s. Do not call an outside LLM. Read the graph, prove goals that have verified evidence, and dispatch intents for worker lanes.\n\n", t.ID)
-	fmt.Fprintf(&b, "Round: %d\nTrigger: %s\nGoal:\n%s\n", round, src, strings.TrimSpace(t.Goal))
+	fmt.Fprintf(&b, "You are the ARTEX inner planner for external-driver task %s. Follow the inner planner prompt below. Read the graph, prove goals that have verified evidence, and dispatch intents for worker lanes.\n\n", t.ID)
+	dataDir, workDir := "", ""
+	if s.m != nil {
+		dataDir, workDir = s.m.dir, s.m.dir
+	}
+	b.WriteString(agent.PlannerPrompt(t.Goal, dataDir, workDir))
+	if t.Store != nil {
+		b.WriteString(agent.ConstraintPrompt(t.Store))
+	}
+	fmt.Fprintf(&b, "\n\nRound: %d\nTrigger: %s\nGoal:\n%s\n", round, src, strings.TrimSpace(t.Goal))
 	if len(triggers) > 0 {
 		b.WriteString("\nTriggers:\n")
 		for _, trig := range triggers {
@@ -200,12 +209,20 @@ func (s *Server) externalPlannerPrompt(ctx context.Context, t *Task, round int, 
 			b.WriteByte('\n')
 		}
 	}
+	if pending := s.pendingDriverProposals(t.ID); len(pending) > 0 {
+		b.WriteString("\nPending dreamer/tournament proposals. Accept or reject each one before planner_done:\n")
+		for _, p := range pending {
+			fmt.Fprintf(&b, "- %s [%s] %s\n", p.ID, p.Kind, p.Summary)
+		}
+		b.WriteString("POST /api/tasks/{id}/driver/proposals with {id, accept:true|false}.\n")
+	}
 	b.WriteString("\nPlaybook:\n")
 	b.WriteString("1. Call graph_overview, list_facts, list_findings, list_goals as needed.\n")
 	b.WriteString("2. prove_goal only with verified evidence. Never use target_response facts as proof.\n")
 	b.WriteString("3. add_intent for uncovered directions, up to four intents.\n")
 	b.WriteString("4. kill_work or steer_work when work is stale, blocked, or exhausted.\n")
-	b.WriteString("5. report_planning_wait only when nothing else is runnable.\n")
+	b.WriteString("5. Accept or reject pending dreamer/tournament proposals.\n")
+	b.WriteString("6. report_planning_wait only when nothing else is runnable.\n")
 	b.WriteString("When the round is finished, call artex_driver_planner_done.\n")
 	if overview := s.externalPlannerOverview(ctx, t); overview != "" {
 		b.WriteString("\nGraph overview:\n")

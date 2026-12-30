@@ -3196,5 +3196,13 @@
   "Python PoC copied": "已复制 Python PoC",
   "No Python script generated.": "未生成 Python 脚本。",
   "Shell PoC copied": "已复制 Shell PoC",
-  "No shell script generated.": "未生成 Shell 脚本。"
+  "No shell script generated.": "未生成 Shell 脚本。",
+  "Hybrid driver": "混合驱动",
+  "Driver": "驱动",
+  "Inner LLM planner and workers": "内部 LLM 规划器与执行器",
+  "External driver (outside agent chats in Sessions)": "外部驱动（外部智能体在会话中对话）",
+  "Hybrid: LLM planner, outside workers": "混合：LLM 规划器，外部执行器",
+  "Hybrid: outside planner, LLM workers": "混合：外部规划器，LLM 执行器",
+  "Inner LLM is the default. External uses an outside agent as planner and worker and does not call an LLM. Hybrid keeps the inner planner and lets an outside agent claim worker lanes. Hybrid planner waits for an outside planner while inner workers execute. Sandbox, scope, intercept rules and approvals still apply.": "默认使用内部 LLM。外部模式由外部智能体担任规划器与执行器，且不调用 LLM。混合模式保留内部规划器，并由外部智能体认领执行通道。混合规划器在内部执行器工作时等待外部规划器。沙箱、范围、拦截规则与审批仍然生效。",
+  "External tasks wait for the outside agent to plan and claim intents. Connect an MCP client with ARTEX_URL and ARTEX_TOKEN, then plan, claim, call tools, and finish.": "外部任务会等待外部智能体规划并认领意图。使用 ARTEX_URL 和 ARTEX_TOKEN 连接 MCP 客户端，然后规划、认领、调用工具并完成。"
 }

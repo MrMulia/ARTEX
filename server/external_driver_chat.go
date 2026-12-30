@@ -115,11 +115,15 @@ func (s *Server) driverPollWork(t *Task) map[string]any {
 	out["writeback_required"] = writeback
 	out["work_pending"] = frontierN > 0 || len(lanes) > 0 || writeback
 	s.attachPlannerPoll(t, out)
+	if pending := s.pendingDriverProposals(t.ID); len(pending) > 0 {
+		out["proposals"] = pending
+		out["work_pending"] = true
+	}
 	return out
 }
 
 func (s *Server) driverChatReply(w http.ResponseWriter, r *http.Request) {
-	t, ok := s.requireExternalTask(w, r)
+	t, ok := s.requireExternalPlanner(w, r)
 	if !ok {
 		return
 	}

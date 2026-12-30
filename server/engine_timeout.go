@@ -531,7 +531,7 @@ func (e *Engine) runFinalPlannerRound(ctx context.Context, t *Task, budget bool,
 		return false
 	}
 	planner, _ := e.snapshotFor(t)
-	if t.ExternalDriver() {
+	if t.ExternalPlanner() {
 		if e.externalPlan == nil {
 			return false
 		}
@@ -570,7 +570,7 @@ func (e *Engine) runFinalPlannerRound(ctx context.Context, t *Task, budget bool,
 	triggers := e.filterStaleTransientHints(t.drainTriggers())
 	var reason string
 	var err error
-	if t.ExternalDriver() {
+	if t.ExternalPlanner() {
 		met, reason, err = e.externalPlan(fctx, t, round, "final", triggers)
 	} else {
 		e.BeginLLMCall(t.ID)

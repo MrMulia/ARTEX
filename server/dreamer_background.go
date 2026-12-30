@@ -321,7 +321,7 @@ func (s *Server) startDreamer() {
 }
 
 func (s *Server) dreamerTaskEligible(t *Task) bool {
-	if t != nil && t.ExternalDriver() {
+	if t == nil {
 		return false
 	}
 	l := t.lifecycleSnapshot()
@@ -574,10 +574,16 @@ func (s *Server) runDreamerPass(parent context.Context, t *Task, claim db.Dreame
 	}
 	hash := sha256.Sum256(input)
 	writebacks := dreamerWritebacks(result)
+	if t.ExternalPlanner() {
+		claim.HoldWritebacks = true
+	}
 	published, pubErr := s.m.pg.PublishDreamerPassResult(ctx, claim, next, hex.EncodeToString(hash[:]), payload, writebacks)
 	diag.batchInserted = published.Inserted
 	code = dreamerCommitStatus(published.Committed, pubErr)
-	if code == "" && slices.ContainsFunc(writebacks, func(wb db.DreamerWriteback) bool { return wb.Kind == db.KindIntent && wb.NodeID > 0 }) {
+	if code == "" && t.ExternalPlanner() && published.Inserted && len(writebacks) > 0 {
+		s.queueDreamerWritebacks(t, writebacks)
+	}
+	if code == "" && !t.ExternalPlanner() && slices.ContainsFunc(writebacks, func(wb db.DreamerWriteback) bool { return wb.Kind == db.KindIntent && wb.NodeID > 0 }) {
 		t.Notify()
 	}
 }

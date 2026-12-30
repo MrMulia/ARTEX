@@ -391,10 +391,10 @@ func TestStagnationAllowlistExcludesNonNetworkAndCoordinationTools(t *testing.T)
 		}
 	}
 
-	// Among all WorkerTools and traffic host tools, only py_exec probes targets.
+	// Among all WorkerTools and traffic host tools, py_exec and recon_pipeline probe targets.
 	for _, tool := range agent.NewToolSet(nil, "").WorkerTools() {
 		got := warningAppliesToTool(warning, tool.Name(), []byte(`{}`))
-		want := tool.Name() == "py_exec"
+		want := tool.Name() == "py_exec" || tool.Name() == "recon_pipeline"
 		if got != want {
 			t.Errorf("warningAppliesToTool(stagnation, %q) = %v, want %v", tool.Name(), got, want)
 		}
@@ -421,6 +421,7 @@ func TestStagnationAllowlistExcludesNonNetworkAndCoordinationTools(t *testing.T)
 		{"py_exec", `{"code":"print(1)"}`},
 		{"RawHTTP", `{"raw_wire":{"url":"http://10.0.0.1/api","raw":"GET / HTTP/1.1\r\n\r\n"}}`},
 		{"batch_probe", `{}`},
+		{"recon_pipeline", `{"url":"http://10.0.0.1/"}`},
 		{"probe_body_contract", `{}`},
 		{"shell_open", `{"command":"bash"}`},
 		{"shell_send", `{"text":"curl http://10.0.0.1"}`},
