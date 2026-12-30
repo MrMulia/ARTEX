@@ -1,0 +1,1011 @@
+{
+ "source": "demo: fictional hospital",
+ "confidence": 0.9,
+ "objects": [
+  {
+   "type": "Asset",
+   "key": "vpn-gw",
+   "name": "VPN gateway",
+   "attrs": {
+    "exposure": "internet",
+    "kind": "network"
+   }
+  },
+  {
+   "type": "Asset",
+   "key": "web-portal",
+   "name": "Patient portal",
+   "attrs": {
+    "exposure": "internet",
+    "kind": "server"
+   }
+  },
+  {
+   "type": "Asset",
+   "key": "web-brochure",
+   "name": "Marketing website",
+   "attrs": {
+    "exposure": "internet",
+    "kind": "server"
+   }
+  },
+  {
+   "type": "Asset",
+   "key": "mail-gw",
+   "name": "Mail gateway",
+   "attrs": {
+    "exposure": "internet",
+    "kind": "server"
+   }
+  },
+  {
+   "type": "Asset",
+   "key": "pacs-remote",
+   "name": "Radiology vendor gateway",
+   "attrs": {
+    "exposure": "partner",
+    "kind": "server"
+   }
+  },
+  {
+   "type": "Asset",
+   "key": "app-emr",
+   "name": "EMR application server",
+   "attrs": {
+    "exposure": "internal",
+    "kind": "server"
+   }
+  },
+  {
+   "type": "Asset",
+   "key": "db-emr",
+   "name": "EMR database server",
+   "attrs": {
+    "exposure": "internal",
+    "kind": "server"
+   }
+  },
+  {
+   "type": "Asset",
+   "key": "app-erp",
+   "name": "ERP application server",
+   "attrs": {
+    "exposure": "internal",
+    "kind": "server"
+   }
+  },
+  {
+   "type": "Asset",
+   "key": "db-erp",
+   "name": "ERP database server",
+   "attrs": {
+    "exposure": "internal",
+    "kind": "server"
+   }
+  },
+  {
+   "type": "Asset",
+   "key": "srv-pacs",
+   "name": "Imaging server (PACS)",
+   "attrs": {
+    "exposure": "internal",
+    "kind": "server"
+   }
+  },
+  {
+   "type": "Asset",
+   "key": "srv-lis",
+   "name": "Laboratory system",
+   "attrs": {
+    "exposure": "internal",
+    "kind": "server"
+   }
+  },
+  {
+   "type": "Asset",
+   "key": "dc-01",
+   "name": "Domain controller",
+   "attrs": {
+    "exposure": "internal",
+    "kind": "server"
+   }
+  },
+  {
+   "type": "Asset",
+   "key": "srv-backup",
+   "name": "Backup server",
+   "attrs": {
+    "exposure": "internal",
+    "kind": "server"
+   }
+  },
+  {
+   "type": "Asset",
+   "key": "srv-files",
+   "name": "Department file server",
+   "attrs": {
+    "exposure": "internal",
+    "kind": "server"
+   }
+  },
+  {
+   "type": "Asset",
+   "key": "app-hr",
+   "name": "HR application",
+   "attrs": {
+    "exposure": "internal",
+    "kind": "server"
+   }
+  },
+  {
+   "type": "Asset",
+   "key": "srv-print",
+   "name": "Print server",
+   "attrs": {
+    "exposure": "internal",
+    "kind": "server"
+   }
+  },
+  {
+   "type": "Asset",
+   "key": "srv-dev",
+   "name": "Development server",
+   "attrs": {
+    "exposure": "internal",
+    "kind": "server"
+   }
+  },
+  {
+   "type": "Asset",
+   "key": "ws-itadmin",
+   "name": "IT admin workstation",
+   "attrs": {
+    "exposure": "internal",
+    "kind": "workstation"
+   }
+  },
+  {
+   "type": "Asset",
+   "key": "ws-finance",
+   "name": "Finance workstation",
+   "attrs": {
+    "exposure": "internal",
+    "kind": "workstation"
+   }
+  },
+  {
+   "type": "Asset",
+   "key": "ws-ward",
+   "name": "Ward workstation",
+   "attrs": {
+    "exposure": "internal",
+    "kind": "workstation"
+   }
+  },
+  {
+   "type": "Asset",
+   "key": "kiosk-lobby",
+   "name": "Lobby kiosk",
+   "attrs": {
+    "exposure": "internal",
+    "kind": "kiosk"
+   }
+  },
+  {
+   "type": "Asset",
+   "key": "ctl-hvac",
+   "name": "Building climate controller",
+   "attrs": {
+    "exposure": "isolated",
+    "kind": "controller"
+   }
+  },
+  {
+   "type": "Asset",
+   "key": "srv-legacy",
+   "name": "Old scheduling server",
+   "attrs": {
+    "kind": "server"
+   }
+  },
+  {
+   "type": "DataClass",
+   "key": "health-data",
+   "name": "Health data (specific personal data)",
+   "attrs": {
+    "sensitivity": 5
+   }
+  },
+  {
+   "type": "DataClass",
+   "key": "patient-records",
+   "name": "patient records",
+   "attrs": {}
+  },
+  {
+   "type": "DataClass",
+   "key": "medical-images",
+   "name": "medical images",
+   "attrs": {}
+  },
+  {
+   "type": "DataClass",
+   "key": "lab-results",
+   "name": "lab results",
+   "attrs": {}
+  },
+  {
+   "type": "DataClass",
+   "key": "financial-records",
+   "name": "financial records",
+   "attrs": {
+    "sensitivity": 4
+   }
+  },
+  {
+   "type": "DataClass",
+   "key": "payroll",
+   "name": "payroll data",
+   "attrs": {
+    "sensitivity": 4
+   }
+  },
+  {
+   "type": "DataClass",
+   "key": "directory-credentials",
+   "name": "directory credentials",
+   "attrs": {
+    "sensitivity": 5
+   }
+  },
+  {
+   "type": "DataClass",
+   "key": "email",
+   "name": "staff email",
+   "attrs": {
+    "sensitivity": 3
+   }
+  },
+  {
+   "type": "DataClass",
+   "key": "public-content",
+   "name": "public web content",
+   "attrs": {}
+  },
+  {
+   "type": "DataStore",
+   "key": "emr",
+   "name": "EMR database",
+   "attrs": {}
+  },
+  {
+   "type": "DataStore",
+   "key": "pacs",
+   "name": "Imaging archive",
+   "attrs": {}
+  },
+  {
+   "type": "DataStore",
+   "key": "lis",
+   "name": "Laboratory database",
+   "attrs": {}
+  },
+  {
+   "type": "DataStore",
+   "key": "erp",
+   "name": "Finance database",
+   "attrs": {}
+  },
+  {
+   "type": "DataStore",
+   "key": "hr",
+   "name": "HR database",
+   "attrs": {}
+  },
+  {
+   "type": "DataStore",
+   "key": "backups",
+   "name": "Nightly backups",
+   "attrs": {}
+  },
+  {
+   "type": "DataStore",
+   "key": "directory",
+   "name": "Active Directory",
+   "attrs": {}
+  },
+  {
+   "type": "DataStore",
+   "key": "mailboxes",
+   "name": "Mailboxes",
+   "attrs": {}
+  },
+  {
+   "type": "DataStore",
+   "key": "cms",
+   "name": "Website content",
+   "attrs": {}
+  },
+  {
+   "type": "BusinessService",
+   "key": "emergency",
+   "name": "the emergency room",
+   "attrs": {
+    "tier": 1
+   }
+  },
+  {
+   "type": "BusinessService",
+   "key": "inpatient",
+   "name": "inpatient care",
+   "attrs": {
+    "tier": 1
+   }
+  },
+  {
+   "type": "BusinessService",
+   "key": "identity",
+   "name": "staff sign-in",
+   "attrs": {
+    "tier": 1
+   }
+  },
+  {
+   "type": "BusinessService",
+   "key": "recovery",
+   "name": "disaster recovery",
+   "attrs": {
+    "tier": 1
+   }
+  },
+  {
+   "type": "BusinessService",
+   "key": "radiology",
+   "name": "radiology",
+   "attrs": {
+    "tier": 2
+   }
+  },
+  {
+   "type": "BusinessService",
+   "key": "laboratory",
+   "name": "the laboratory",
+   "attrs": {
+    "tier": 2
+   }
+  },
+  {
+   "type": "BusinessService",
+   "key": "billing",
+   "name": "billing",
+   "attrs": {
+    "tier": 2
+   }
+  },
+  {
+   "type": "BusinessService",
+   "key": "hr",
+   "name": "HR",
+   "attrs": {
+    "tier": 3
+   }
+  },
+  {
+   "type": "BusinessService",
+   "key": "marketing",
+   "name": "marketing",
+   "attrs": {
+    "tier": 4
+   }
+  },
+  {
+   "type": "Identity",
+   "key": "svc-backup",
+   "name": "Backup service account",
+   "attrs": {
+    "kind": "service",
+    "privileged": true
+   }
+  },
+  {
+   "type": "Identity",
+   "key": "svc-emr",
+   "name": "EMR application account",
+   "attrs": {
+    "kind": "service"
+   }
+  },
+  {
+   "type": "Identity",
+   "key": "svc-erp",
+   "name": "ERP application account",
+   "attrs": {
+    "kind": "service"
+   }
+  },
+  {
+   "type": "Identity",
+   "key": "it-admins",
+   "name": "IT administrators",
+   "attrs": {
+    "kind": "human",
+    "privileged": true
+   }
+  },
+  {
+   "type": "Identity",
+   "key": "clinicians",
+   "name": "Doctors and nurses",
+   "attrs": {
+    "kind": "human"
+   }
+  },
+  {
+   "type": "Identity",
+   "key": "finance-staff",
+   "name": "Finance staff",
+   "attrs": {
+    "kind": "human"
+   }
+  },
+  {
+   "type": "Identity",
+   "key": "pacs-vendor",
+   "name": "Radiology vendor",
+   "attrs": {
+    "kind": "vendor"
+   }
+  },
+  {
+   "type": "Weakness",
+   "key": "vpn-preauth-rce",
+   "name": "VPN pre-authentication code execution",
+   "attrs": {
+    "grants": "execute_command",
+    "exploited": true
+   }
+  },
+  {
+   "type": "Weakness",
+   "key": "backup-script-login",
+   "name": "Backup login kept in a script",
+   "attrs": {
+    "grants": "know_credential"
+   }
+  },
+  {
+   "type": "Weakness",
+   "key": "portal-file-read",
+   "name": "Portal file download flaw",
+   "attrs": {
+    "grants": "read_file",
+    "public_exploit": true
+   }
+  },
+  {
+   "type": "Weakness",
+   "key": "print-rce",
+   "name": "Print service code execution",
+   "attrs": {
+    "grants": "execute_command",
+    "public_exploit": true
+   }
+  },
+  {
+   "type": "Weakness",
+   "key": "pacs-default-login",
+   "name": "Default login on the vendor gateway",
+   "attrs": {
+    "grants": "know_credential",
+    "public_exploit": true
+   }
+  },
+  {
+   "type": "Control",
+   "key": "edr-servers",
+   "name": "EDR on servers",
+   "attrs": {
+    "mitigates": [
+     "credential_theft",
+     "remote_exploit"
+    ],
+    "strength": 0.6
+   }
+  },
+  {
+   "type": "Control",
+   "key": "mfa-vpn",
+   "name": "MFA for staff",
+   "attrs": {
+    "mitigates": [
+     "phishing",
+     "valid_account"
+    ],
+    "strength": 0.8
+   }
+  },
+  {
+   "type": "Control",
+   "key": "waf-portal",
+   "name": "Web application firewall",
+   "attrs": {
+    "mitigates": [
+     "public_exploit"
+    ],
+    "strength": 0.5
+   }
+  }
+ ],
+ "links": [
+  {
+   "type": "classified_as",
+   "from": "DataClass/patient-records",
+   "to": "DataClass/health-data"
+  },
+  {
+   "type": "classified_as",
+   "from": "DataClass/medical-images",
+   "to": "DataClass/health-data"
+  },
+  {
+   "type": "classified_as",
+   "from": "DataClass/lab-results",
+   "to": "DataClass/health-data"
+  },
+  {
+   "type": "runs_on",
+   "from": "DataStore/emr",
+   "to": "Asset/db-emr"
+  },
+  {
+   "type": "stores",
+   "from": "DataStore/emr",
+   "to": "DataClass/patient-records"
+  },
+  {
+   "type": "runs_on",
+   "from": "DataStore/pacs",
+   "to": "Asset/srv-pacs"
+  },
+  {
+   "type": "stores",
+   "from": "DataStore/pacs",
+   "to": "DataClass/medical-images"
+  },
+  {
+   "type": "runs_on",
+   "from": "DataStore/lis",
+   "to": "Asset/srv-lis"
+  },
+  {
+   "type": "stores",
+   "from": "DataStore/lis",
+   "to": "DataClass/lab-results"
+  },
+  {
+   "type": "runs_on",
+   "from": "DataStore/erp",
+   "to": "Asset/db-erp"
+  },
+  {
+   "type": "stores",
+   "from": "DataStore/erp",
+   "to": "DataClass/financial-records"
+  },
+  {
+   "type": "runs_on",
+   "from": "DataStore/hr",
+   "to": "Asset/app-hr"
+  },
+  {
+   "type": "stores",
+   "from": "DataStore/hr",
+   "to": "DataClass/payroll"
+  },
+  {
+   "type": "runs_on",
+   "from": "DataStore/backups",
+   "to": "Asset/srv-backup"
+  },
+  {
+   "type": "stores",
+   "from": "DataStore/backups",
+   "to": "DataClass/patient-records"
+  },
+  {
+   "type": "stores",
+   "from": "DataStore/backups",
+   "to": "DataClass/financial-records"
+  },
+  {
+   "type": "stores",
+   "from": "DataStore/backups",
+   "to": "DataClass/payroll"
+  },
+  {
+   "type": "runs_on",
+   "from": "DataStore/directory",
+   "to": "Asset/dc-01"
+  },
+  {
+   "type": "stores",
+   "from": "DataStore/directory",
+   "to": "DataClass/directory-credentials"
+  },
+  {
+   "type": "runs_on",
+   "from": "DataStore/mailboxes",
+   "to": "Asset/mail-gw"
+  },
+  {
+   "type": "stores",
+   "from": "DataStore/mailboxes",
+   "to": "DataClass/email"
+  },
+  {
+   "type": "runs_on",
+   "from": "DataStore/cms",
+   "to": "Asset/web-brochure"
+  },
+  {
+   "type": "stores",
+   "from": "DataStore/cms",
+   "to": "DataClass/public-content"
+  },
+  {
+   "type": "supports",
+   "from": "Asset/db-emr",
+   "to": "BusinessService/emergency"
+  },
+  {
+   "type": "supports",
+   "from": "Asset/db-emr",
+   "to": "BusinessService/inpatient"
+  },
+  {
+   "type": "supports",
+   "from": "Asset/app-emr",
+   "to": "BusinessService/emergency"
+  },
+  {
+   "type": "supports",
+   "from": "Asset/app-emr",
+   "to": "BusinessService/inpatient"
+  },
+  {
+   "type": "supports",
+   "from": "Asset/dc-01",
+   "to": "BusinessService/identity"
+  },
+  {
+   "type": "supports",
+   "from": "Asset/srv-backup",
+   "to": "BusinessService/recovery"
+  },
+  {
+   "type": "supports",
+   "from": "Asset/srv-pacs",
+   "to": "BusinessService/radiology"
+  },
+  {
+   "type": "supports",
+   "from": "Asset/srv-lis",
+   "to": "BusinessService/laboratory"
+  },
+  {
+   "type": "supports",
+   "from": "Asset/app-erp",
+   "to": "BusinessService/billing"
+  },
+  {
+   "type": "supports",
+   "from": "Asset/db-erp",
+   "to": "BusinessService/billing"
+  },
+  {
+   "type": "supports",
+   "from": "Asset/app-hr",
+   "to": "BusinessService/hr"
+  },
+  {
+   "type": "supports",
+   "from": "Asset/web-brochure",
+   "to": "BusinessService/marketing"
+  },
+  {
+   "type": "supports",
+   "from": "Asset/web-portal",
+   "to": "BusinessService/inpatient"
+  },
+  {
+   "type": "can_access",
+   "from": "Identity/svc-backup",
+   "to": "Asset/srv-backup"
+  },
+  {
+   "type": "can_access",
+   "from": "Identity/svc-backup",
+   "to": "DataStore/emr"
+  },
+  {
+   "type": "can_access",
+   "from": "Identity/svc-backup",
+   "to": "DataStore/erp"
+  },
+  {
+   "type": "can_access",
+   "from": "Identity/svc-backup",
+   "to": "DataStore/backups"
+  },
+  {
+   "type": "can_access",
+   "from": "Identity/svc-emr",
+   "to": "Asset/app-emr"
+  },
+  {
+   "type": "can_access",
+   "from": "Identity/svc-emr",
+   "to": "DataStore/emr"
+  },
+  {
+   "type": "can_access",
+   "from": "Identity/svc-erp",
+   "to": "Asset/app-erp"
+  },
+  {
+   "type": "can_access",
+   "from": "Identity/svc-erp",
+   "to": "DataStore/erp"
+  },
+  {
+   "type": "can_access",
+   "from": "Identity/it-admins",
+   "to": "Asset/ws-itadmin"
+  },
+  {
+   "type": "can_access",
+   "from": "Identity/it-admins",
+   "to": "Asset/dc-01"
+  },
+  {
+   "type": "can_access",
+   "from": "Identity/it-admins",
+   "to": "Asset/srv-files"
+  },
+  {
+   "type": "can_access",
+   "from": "Identity/it-admins",
+   "to": "Asset/srv-backup"
+  },
+  {
+   "type": "can_access",
+   "from": "Identity/it-admins",
+   "to": "Asset/vpn-gw"
+  },
+  {
+   "type": "can_access",
+   "from": "Identity/clinicians",
+   "to": "Asset/ws-ward"
+  },
+  {
+   "type": "can_access",
+   "from": "Identity/clinicians",
+   "to": "Asset/app-emr"
+  },
+  {
+   "type": "can_access",
+   "from": "Identity/clinicians",
+   "to": "Asset/vpn-gw"
+  },
+  {
+   "type": "can_access",
+   "from": "Identity/finance-staff",
+   "to": "Asset/ws-finance"
+  },
+  {
+   "type": "can_access",
+   "from": "Identity/finance-staff",
+   "to": "Asset/app-erp"
+  },
+  {
+   "type": "can_access",
+   "from": "Identity/pacs-vendor",
+   "to": "Asset/pacs-remote"
+  },
+  {
+   "type": "can_access",
+   "from": "Identity/pacs-vendor",
+   "to": "Asset/srv-pacs"
+  },
+  {
+   "type": "reaches",
+   "from": "Asset/vpn-gw",
+   "to": "Asset/srv-backup"
+  },
+  {
+   "type": "reaches",
+   "from": "Asset/vpn-gw",
+   "to": "Asset/app-emr"
+  },
+  {
+   "type": "reaches",
+   "from": "Asset/vpn-gw",
+   "to": "Asset/srv-files"
+  },
+  {
+   "type": "reaches",
+   "from": "Asset/vpn-gw",
+   "to": "Asset/ws-itadmin"
+  },
+  {
+   "type": "reaches",
+   "from": "Asset/web-portal",
+   "to": "Asset/app-emr"
+  },
+  {
+   "type": "reaches",
+   "from": "Asset/mail-gw",
+   "to": "Asset/dc-01"
+  },
+  {
+   "type": "reaches",
+   "from": "Asset/pacs-remote",
+   "to": "Asset/srv-pacs"
+  },
+  {
+   "type": "reaches",
+   "from": "Asset/app-emr",
+   "to": "Asset/db-emr"
+  },
+  {
+   "type": "reaches",
+   "from": "Asset/app-emr",
+   "to": "Asset/dc-01"
+  },
+  {
+   "type": "reaches",
+   "from": "Asset/app-erp",
+   "to": "Asset/db-erp"
+  },
+  {
+   "type": "reaches",
+   "from": "Asset/app-erp",
+   "to": "Asset/dc-01"
+  },
+  {
+   "type": "reaches",
+   "from": "Asset/srv-backup",
+   "to": "Asset/db-emr"
+  },
+  {
+   "type": "reaches",
+   "from": "Asset/srv-backup",
+   "to": "Asset/db-erp"
+  },
+  {
+   "type": "reaches",
+   "from": "Asset/srv-backup",
+   "to": "Asset/srv-files"
+  },
+  {
+   "type": "reaches",
+   "from": "Asset/ws-itadmin",
+   "to": "Asset/dc-01"
+  },
+  {
+   "type": "reaches",
+   "from": "Asset/ws-itadmin",
+   "to": "Asset/srv-backup"
+  },
+  {
+   "type": "reaches",
+   "from": "Asset/ws-itadmin",
+   "to": "Asset/srv-files"
+  },
+  {
+   "type": "reaches",
+   "from": "Asset/ws-itadmin",
+   "to": "Asset/srv-print"
+  },
+  {
+   "type": "reaches",
+   "from": "Asset/ws-finance",
+   "to": "Asset/app-erp"
+  },
+  {
+   "type": "reaches",
+   "from": "Asset/ws-finance",
+   "to": "Asset/srv-files"
+  },
+  {
+   "type": "reaches",
+   "from": "Asset/ws-ward",
+   "to": "Asset/app-emr"
+  },
+  {
+   "type": "reaches",
+   "from": "Asset/ws-ward",
+   "to": "Asset/srv-print"
+  },
+  {
+   "type": "reaches",
+   "from": "Asset/ws-ward",
+   "to": "Asset/srv-lis"
+  },
+  {
+   "type": "reaches",
+   "from": "Asset/srv-pacs",
+   "to": "Asset/app-emr"
+  },
+  {
+   "type": "reaches",
+   "from": "Asset/srv-lis",
+   "to": "Asset/app-emr"
+  },
+  {
+   "type": "reaches",
+   "from": "Asset/kiosk-lobby",
+   "to": "Asset/srv-print"
+  },
+  {
+   "type": "reaches",
+   "from": "Asset/srv-dev",
+   "to": "Asset/srv-files"
+  },
+  {
+   "type": "affected_by",
+   "from": "Asset/vpn-gw",
+   "to": "Weakness/vpn-preauth-rce"
+  },
+  {
+   "type": "affected_by",
+   "from": "Asset/srv-backup",
+   "to": "Weakness/backup-script-login"
+  },
+  {
+   "type": "affected_by",
+   "from": "Asset/web-portal",
+   "to": "Weakness/portal-file-read"
+  },
+  {
+   "type": "affected_by",
+   "from": "Asset/srv-print",
+   "to": "Weakness/print-rce"
+  },
+  {
+   "type": "affected_by",
+   "from": "Asset/pacs-remote",
+   "to": "Weakness/pacs-default-login"
+  },
+  {
+   "type": "protected_by",
+   "from": "Asset/app-emr",
+   "to": "Control/edr-servers"
+  },
+  {
+   "type": "protected_by",
+   "from": "Asset/db-emr",
+   "to": "Control/edr-servers"
+  },
+  {
+   "type": "protected_by",
+   "from": "Asset/dc-01",
+   "to": "Control/edr-servers"
+  },
+  {
+   "type": "protected_by",
+   "from": "Identity/it-admins",
+   "to": "Control/mfa-vpn"
+  },
+  {
+   "type": "protected_by",
+   "from": "Identity/clinicians",
+   "to": "Control/mfa-vpn"
+  },
+  {
+   "type": "protected_by",
+   "from": "Asset/web-portal",
+   "to": "Control/waf-portal"
+  }
+ ]
+}

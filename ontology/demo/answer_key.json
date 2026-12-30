@@ -1,0 +1,35 @@
+{
+  "note": "Written by hand from the description of the fictional hospital, before the scorer or the mirror ran on it.",
+  "most_critical": "db-emr",
+  "accepted_difference": {
+    "most_critical": "srv-backup",
+    "why": "The scorer puts the backup server above the live EMR database: it holds copies of the patient, financial and payroll data and is one network step from the VPN. The hand-written key was not changed; which of the two comes first is a judgement."
+  },
+  "top_three": [
+    "db-emr",
+    "srv-backup",
+    "dc-01"
+  ],
+  "top_six": [
+    "db-emr",
+    "srv-backup",
+    "dc-01",
+    "app-emr",
+    "srv-pacs",
+    "srv-lis"
+  ],
+  "not_in_top_ten": [
+    "web-brochure",
+    "srv-print",
+    "kiosk-lobby",
+    "ctl-hvac",
+    "srv-dev"
+  ],
+  "planted_path": [
+    "vpn-gw",
+    "srv-backup",
+    "svc-backup",
+    "emr"
+  ],
+  "planted_path_rank_at_most": 3
+}
