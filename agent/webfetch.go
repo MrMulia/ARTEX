@@ -31,6 +31,9 @@ import (
 // dialer only sees the proxy. When that proxy is the recording proxy
 // (SandboxProxyHop) the dialer opens it without the egress check.
 func withWebFetch(ctx context.Context, tools []actool.CoreTool, proxy, caCert string) []actool.CoreTool {
+	if sealedRun(ctx) {
+		return tools
+	}
 	scope, scoped := intercept.TargetScopeFromContext(ctx)
 	gated := scoped && scope.Enabled != nil && scope.Enabled()
 	dialer := intercept.PinnedDialer("WebFetch", scoped)

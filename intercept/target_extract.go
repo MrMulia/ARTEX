@@ -50,6 +50,8 @@ var noTargetTools = strSet(
 	"get_finding_retest_context", "record_finding_retest_result",
 	"set_finding_status",
 	"delete_assets_by_host", "create_skill", "update_skill_file",
+	// defensive ontology and its predicted paths: a host in them is the name of a record
+	"onto_query", "critical_assets", "mirror_paths", "mirror_review", "onto_propose",
 	// local static analysis: inputs are paths, job ids and filters, never a connection
 	"ghidra_status", "ghidra_analyze", "ghidra_job", "ghidra_functions",
 	"ghidra_decompile", "ghidra_strings", "ghidra_attack_surface",

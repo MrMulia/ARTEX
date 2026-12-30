@@ -985,7 +985,9 @@ func (w *Worker) execute(ctx context.Context, name string, taskID int64, as *db.
 		UntrustedOutputBoundary: untrustedBoundaryEnabled(),
 	}
 	applySecondModel(ctx, &opts)
-	w.webSearch.applyTo(&opts)
+	if !sealedRun(ctx) {
+		w.webSearch.applyTo(&opts)
+	}
 	if hooks != nil { // typed-nil guard: only set when concrete (avoids harness panic)
 		opts.Hooks = hooks
 	}

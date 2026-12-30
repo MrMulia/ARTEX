@@ -25,7 +25,7 @@ var sealedCommon = []string{
 	"add_intent", "add_hint", "record_fact", "upsert_hypothesis", "record_capability",
 	"set_goals", "set_constraints", "prove_goal",
 	"report_planning_wait", "list_planning_continuations", "kill_work", "steer_work",
-	"knowledge_lookup",
+	"knowledge_lookup", "TodoWrite",
 	"onto_query", "critical_assets", "mirror_paths",
 }
 

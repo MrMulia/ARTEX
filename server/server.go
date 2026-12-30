@@ -1338,6 +1338,7 @@ func (s *Server) apiRoutes() *apiMux {
 	s.handle(mux, "POST /api/task-categories", perm.Authenticated, s.pgCreateTaskCategory)
 	s.handle(mux, "PATCH /api/task-categories/{id}", perm.Authenticated, s.pgRenameTaskCategory)
 	s.handle(mux, "DELETE /api/task-categories/{id}", perm.Authenticated, s.pgDeleteTaskCategory)
+	s.registerAntigentRoutes(mux)
 	s.handle(mux, "POST /api/tasks/category/batch", perm.Authenticated, s.updateTasksCategoryBatch)
 	s.handle(mux, "GET /api/task-templates", perm.Authenticated, s.pgListTaskTemplates)
 	s.handle(mux, "POST /api/task-templates", perm.Authenticated, s.pgCreateTaskTemplate)

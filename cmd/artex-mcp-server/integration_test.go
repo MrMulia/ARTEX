@@ -38,6 +38,7 @@ func TestMCPFindingRetestListingPG(t *testing.T) {
 		t.Skip("ARTEX_PG_DSN not set")
 	}
 	t.Setenv("ARTEX_SANDBOX", "")
+	t.Setenv("ARTEX_ALLOW_LIVE_TARGETS", "1")
 
 	mgr, err := server.NewManager(t.TempDir(), "")
 	if err != nil {
@@ -519,6 +520,7 @@ func TestMCPCreateTaskTurboDefaultAndScopeApprovalPG(t *testing.T) {
 		t.Skip("ARTEX_PG_DSN not set")
 	}
 	t.Setenv("ARTEX_SANDBOX", "")
+	t.Setenv("ARTEX_ALLOW_LIVE_TARGETS", "1")
 
 	mgr, err := server.NewManager(t.TempDir(), "")
 	if err != nil {
@@ -865,6 +867,7 @@ func TestMCPSetFindingStatusPG(t *testing.T) {
 		t.Skip("ARTEX_PG_DSN not set")
 	}
 	t.Setenv("ARTEX_SANDBOX", "")
+	t.Setenv("ARTEX_ALLOW_LIVE_TARGETS", "1")
 
 	mgr, err := server.NewManager(t.TempDir(), "")
 	if err != nil {

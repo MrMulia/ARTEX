@@ -266,7 +266,7 @@ func newMCPServer(client *apiClient) *mcpServer {
 					"goal":             str("primary security testing objective"),
 					"company_ids":      map[string]any{"type": "array", "items": map[string]any{"type": "integer", "minimum": 1}, "description": fmt.Sprintf("optional company IDs to link to the task (at most %d unique IDs; enables target_gate; use artex_list_companies to discover IDs)", maxTaskCompanyCount)},
 					"turbo":            map[string]any{"type": "boolean", "description": "optional Turbo mode switch (default false; pass true explicitly to enable auto-acceptance of non-HumanOnly approval requests and auto-promotion of in-scope agent-discovered scope additions)"},
-					"task_mode":        map[string]any{"type": "string", "enum": []string{"goal", "coverage"}, "description": "optional execution mode (default goal)"},
+					"task_mode":        map[string]any{"type": "string", "enum": []string{"goal", "coverage", "mirror", "defense"}, "description": "optional execution mode (default goal, which needs a server that allows live targets). mirror and defense are sealed: they work on the ontology and reach no target"},
 					"coverage_profile": map[string]any{"type": "string", "enum": []string{"web_api", "auth_access", "recon_surface"}, "description": "optional coverage profile when task_mode is coverage"},
 					"driver":           map[string]any{"type": "string", "enum": []string{"llm", "external", "hybrid", "hybrid_planner"}, "description": "llm (default), external (outside planner and workers), hybrid (LLM planner, outside workers), or hybrid_planner (outside planner, LLM workers)"},
 				}, "description", "goal"),
@@ -425,6 +425,7 @@ func newMCPServer(client *apiClient) *mcpServer {
 			},
 		},
 	}
+	srv.tools = append(srv.tools, antigentTools(obj, str)...)
 	srv.inner = map[string]bool{}
 	taken := make(map[string]bool, len(srv.tools))
 	for _, tool := range srv.tools {
@@ -587,6 +588,9 @@ func decodeStrictObjectArgs(raw json.RawMessage, dst any, allowedKeys ...string)
 func (s *mcpServer) callTool(ctx context.Context, name string, rawArgs json.RawMessage) (string, error) {
 	if len(bytes.TrimSpace(rawArgs)) == 0 {
 		rawArgs = json.RawMessage(`{}`)
+	}
+	if out, ok, err := s.callAntigentTool(ctx, name, rawArgs); ok {
+		return out, err
 	}
 	switch name {
 	case "artex_health":

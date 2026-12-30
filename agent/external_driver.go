@@ -162,6 +162,7 @@ func ExternalDriverReadOnly(name string) bool {
 		"get_intent_context", "task_brief", "lease_status",
 		"search_all_worker_traces", "get_worker_trace", "get_worker_output",
 		"expand_digest", "list_untested_assets", "list_planning_continuations",
+		"onto_query", "critical_assets", "mirror_paths",
 		"add_intent":
 		return true
 	default:
@@ -176,6 +177,7 @@ func ExternalDriverPlannerTool(name string) bool {
 	case "add_intent", "prove_goal", "goal_met", "kill_work", "steer_work",
 		"upsert_hypothesis", "record_capability", "report_planning_wait",
 		"add_task_scope", "add_company_scope", "report_finding",
+		"mirror_review", "onto_propose",
 		"add_hint", "set_goals", "set_constraints":
 		return true
 	default:

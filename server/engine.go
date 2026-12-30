@@ -16,6 +16,7 @@ import (
 
 	"github.com/Autumn-27/artex/agent"
 	"github.com/Autumn-27/artex/db"
+	"github.com/Autumn-27/artex/guard"
 	"github.com/Autumn-27/artex/intercept"
 	"github.com/Autumn-27/artex/sandbox"
 	"github.com/Autumn-27/norma/harness"
@@ -300,6 +301,11 @@ func (e *Engine) withBashLoopHooks(ctx context.Context) context.Context {
 
 func (e *Engine) withTaskSandbox(ctx context.Context, taskID string) context.Context {
 	ctx = e.withBashLoopHooks(ctx)
+	if e.m != nil {
+		if t, ok := e.m.Task(taskID); ok && t.sealed() {
+			ctx = agent.WithSealedTools(ctx, guard.SealFor(t.TaskMode).Tools())
+		}
+	}
 	if e.sandboxMode != sandbox.ModeRequired {
 		return ctx
 	}

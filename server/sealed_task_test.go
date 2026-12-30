@@ -83,7 +83,7 @@ func TestSealedTaskRefusesEveryOutboundTool(t *testing.T) {
 		"graph_overview", "list_facts", "list_findings", "list_goals", "node_detail", "expand_digest", "get_intent_context",
 		"get_worker_output", "get_worker_trace", "search_all_worker_traces", "add_intent", "add_hint", "record_fact", "upsert_hypothesis",
 		"record_capability", "set_goals", "set_constraints", "prove_goal", "report_planning_wait", "list_planning_continuations", "kill_work",
-		"steer_work", "knowledge_lookup", "onto_query", "critical_assets", "mirror_paths", "mirror_review", "onto_propose",
+		"steer_work", "knowledge_lookup", "TodoWrite", "onto_query", "critical_assets", "mirror_paths", "mirror_review", "onto_propose",
 	} {
 		offline[n] = true
 	}

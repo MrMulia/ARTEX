@@ -70,7 +70,7 @@ func AugmentTools(ctx context.Context, agentKey string, base []actool.CoreTool) 
 		out     = base
 	)
 	// Copy each hook once under its lock, then call it outside the lock.
-	if augment := ToolAugment(); augment != nil {
+	if augment := ToolAugment(); augment != nil && !sealedRun(ctx) {
 		var extra []actool.CoreTool
 		var cl func()
 		extra, def, cl = augment(ctx, agentKey)
@@ -88,7 +88,7 @@ func AugmentTools(ctx context.Context, agentKey string, base []actool.CoreTool) 
 	if resolve := ToolResolve(); resolve != nil {
 		out = resolve(ctx, agentKey, out)
 	}
-	out = filterRunTools(ctx, out)
+	out = keepSealedTools(ctx, filterRunTools(ctx, out))
 	if !deferBuiltinTools(agentKey, out, &def) {
 		// Tool RAG (off by default): lexical projection of the bound list; only removes.
 		out = applyToolRAG(ctx, agentKey, out, def.Deferred, bm25Score)
