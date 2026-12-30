@@ -540,7 +540,7 @@ func (s *Server) driverFinish(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 409, err.Error())
 		return
 	}
-	if sg := s.engine.statefulGuardForTask(); sg != nil {
+	if sg := s.engine.statefulGuardForTask(t); sg != nil {
 		sg.ReleaseIntent(t.ID, intent.ID)
 	}
 	s.engine.emitActivity(t, db.Activity{
@@ -780,7 +780,7 @@ func (s *Server) driverWorkContext(reqCtx context.Context, t *Task, sess *extern
 	workCtx = intercept.WithTargetScope(workCtx, t.targetScope(intercept.DefaultTargetWaitBound))
 	workCtx = s.m.withJepaAdvisor(workCtx, t.ID)
 	workCtx = s.engine.withTaskSandbox(workCtx, t.ID)
-	if sg := s.engine.statefulGuardForTask(); sg != nil {
+	if sg := s.engine.statefulGuardForTask(t); sg != nil {
 		workCtx = intercept.WithStatefulGuard(workCtx, sg)
 		if intent != nil {
 			workCtx = intercept.WithStatefulActorSummary(workCtx, t.ID, intent.ID, intentSummaryOf(intent))

@@ -25,7 +25,9 @@ func FinalizeExecutionTools(ctx context.Context, tsx *ToolSet, domain []actool.C
 	}
 	base := append([]actool.CoreTool{}, domain...)
 	base = withWireTools(ctx, tsx, base)
+	base = withProtocolVerifiers(ctx, tsx, base)
 	base = append(base, workerDefaultTools(opts.WorkDir)...)
+	base = dropUnavailablePyExec(ctx, base)
 	if opts.IntentSummary != "" {
 		ctx = WithToolQuery(ctx, opts.IntentSummary)
 	}
